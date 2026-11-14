@@ -1,0 +1,27 @@
+---
+source: crates/psqs/src/queue/pbs.rs
+assertion_line: 285
+expression: got
+---
+#!/bin/sh
+#PBS -S /bin/bash
+#PBS -j oe
+#PBS -W umask=022
+#PBS -l walltime=1000:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=32gb
+#PBS -q workq
+#PBS -V
+
+module load openpbs
+
+export WORKDIR=$PBS_O_WORKDIR
+export PSI_SCRATCH=/tmp/$USER/$PBS_JOBID
+cd $WORKDIR
+mkdir -p $PSI_SCRATCH
+trap 'rm -rf $PSI_SCRATCH' EXIT
+
+export PSI4_CMD=${PSI4_CMD:-"psi4 -n $NCPUS"}
+$PSI4_CMD pts/opt0.in pts/opt0.out
+$PSI4_CMD pts/opt1.in pts/opt1.out
+$PSI4_CMD pts/opt2.in pts/opt2.out
+$PSI4_CMD pts/opt3.in pts/opt3.out

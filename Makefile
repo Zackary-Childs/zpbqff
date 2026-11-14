@@ -6,8 +6,10 @@ ifeq (${SHORT}, 0)
 TESTFLAGS += --include-ignored
 endif
 
+# PSQS_NO_RESUB stops a broken test from resubmitting jobs forever, and
+# --all-features is needed because the snapshots include Spectro's polyads
 test:
-	RUST_BACKTRACE=1 cargo test --all-features ${TESTFLAGS} ${ARGS}
+	PSQS_NO_RESUB=1 RUST_BACKTRACE=1 cargo test --workspace --all-features ${TESTFLAGS} ${ARGS}
 
 clean:
 	cargo clean
@@ -40,8 +42,12 @@ else
 endif
 
 
+# installs pbqff and the standalone spectro (built as spectro_bin) into
+# ~/.cargo/bin. cargo builds them for the machine you run this on, so run it
+# once per cluster OS
 install:
-	cargo install --path . --bin pbqff
+	cargo install --locked --path crates/pbqff
+	cargo install --locked --all-features --path crates/spectro_bin
 
 src := $(shell find . -name '*.rs')
 
@@ -58,12 +64,14 @@ install.full: man/rpbqff.1 target/release/pbqff qffbuddy/qffbuddy.py
 
 ELAND_DEST = 'eland:programs/rust-pbqff/.'
 
-.woods.mk:
+# run `make woods-config` (or ./configure) once before the woods targets
+woods-config:
 	./configure
 
 hash := $(shell git rev-parse HEAD | cut -c 1-7)
 
-include .woods.mk
+# optional: only needed for the woods/eland deployment targets below
+-include .woods.mk
 WOODS_DEST = ${WOODS}':bin/rpbqff'
 ALPHA = .$(hash)
 

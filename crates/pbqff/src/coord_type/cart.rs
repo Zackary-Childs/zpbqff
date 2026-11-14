@@ -83,14 +83,20 @@ pub fn freqs(
 ) -> (Spectro, Output) {
     let mut mol = mol.clone();
     mol.to_bohr();
+    let input_geom = mol.clone();
     let mut spectro = Spectro::from(mol);
     spectro.header = SPECTRO_HEADER.to_vec();
     spectro.verbose = true;
 
-    // write input
+    // write the Spectro input and the Cartesian force constants (Hartree and
+    // bohr, in the fort.15/30/40 layout), so the anharmonic analysis can be
+    // rerun without redoing the single points: `spectro freqs/spectro.in`.
+    // Changing the masses in spectro.in gives isotopologues.
     if let Some(dir) = dir {
         let input = dir.as_ref().join("spectro.in");
-        spectro.write(input).unwrap();
+        crate::write_spectro_input(&spectro, &input_geom, input);
+        let dir = dir.as_ref().to_str().unwrap();
+        crate::Intder::dump_fcs(dir, &fc2, f3, f4);
     }
 
     let fc3 = spectro::new_fc3(spectro.n3n, f3);
@@ -209,6 +215,7 @@ pub struct FirstPart {
     pub dummy_atoms: Option<usize>,
     pub check_int: usize,
     pub norm_resume_hff: bool,
+    pub geom_opt_fail_continue: bool,
 }
 
 impl From<Config> for FirstPart {
@@ -223,6 +230,7 @@ impl From<Config> for FirstPart {
             dummy_atoms: config.dummy_atoms,
             check_int: config.check_int,
             norm_resume_hff: config.norm_resume_hff,
+            geom_opt_fail_continue: config.geom_opt_fail_continue,
         }
     }
 }
@@ -246,15 +254,27 @@ impl Cart {
     {
         let template = Template::from(&config.template);
         let (geom, ref_energy) = if config.optimize {
-            let res = optimize(
+            let (res, converged) = optimize(
                 &root_dir,
                 program,
                 queue,
                 config.geometry.clone(),
                 template.clone(),
                 config.charge,
+                config.geom_opt_fail_continue,
             )
-            .expect("optimization failed");
+            .unwrap_or_else(|_| {
+                crate::jobs_failed("geometry optimization", 1, false)
+            });
+            if !converged {
+                writeln!(
+                    w,
+                    "warning: the geometry optimization did not converge; \
+                     continuing from the last geometry it reached \
+                     (geom_opt_fail_continue = true)"
+                )
+                .unwrap();
+            }
             let Some(cart) = res.cart_geom else {
                 panic!("failed to extract cart geom from {res:?}");
             };
@@ -346,7 +366,13 @@ impl Cart {
                 &mut energies,
                 make_check(config.check_int, &root_dir),
             )
-            .map_err(|e| format!("{} jobs failed", e.len()))?;
+            .unwrap_or_else(|e| {
+                crate::jobs_failed(
+                    "single-point energies",
+                    e.len(),
+                    config.check_int > 0,
+                )
+            });
 
         eprintln!("total job time: {time:.1} sec");
 
@@ -388,7 +414,13 @@ impl Cart {
                 &mut energies,
                 make_check(config.check_int, &root_dir),
             )
-            .map_err(|e| format!("{} jobs failed", e.len()))?;
+            .unwrap_or_else(|e| {
+                crate::jobs_failed(
+                    "single-point energies",
+                    e.len(),
+                    config.check_int > 0,
+                )
+            });
 
         eprintln!("total job time: {time:.1} sec");
 

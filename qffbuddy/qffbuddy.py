@@ -136,10 +136,25 @@ CFOUR_TEMPLATE = """comment line
 {{.keywords}})
 """
 
-ORCA_TEMPLATE = """! B3LYP def2-SVP VeryTightSCF {{.procedure}}
+ORCA_TEMPLATE = """! B3LYP def2-SVP VeryTightSCF VeryTightOpt
 
-* xyz {{.charge}} 1
-{{.geom}}*
+* xyz {{.charge}} {{.mult}}
+{{.geom}}
+*
+"""
+
+PSI4_TEMPLATE = """memory 4 gb
+molecule {
+{{.charge}} {{.mult}}
+{{.geom}}
+}
+set {
+    basis cc-pvdz
+    e_convergence 10
+    d_convergence 10
+    g_convergence gau_verytight
+}
+{{.procedure}}('b3lyp')
 """
 
 ###################
@@ -459,6 +474,7 @@ computations""",
                 ("DFTB+", "dftb+"),
                 ("CFOUR", "cfour"),
                 ("ORCA", "orca"),
+                ("Psi4", "psi4"),
             ],
             self.program,
             self.main_panel,
@@ -559,6 +575,8 @@ menu for some examples.""",
             self.template.insert("1.0", CFOUR_TEMPLATE)
         elif self.program.get() == "orca":
             self.template.insert("1.0", ORCA_TEMPLATE)
+        elif self.program.get() == "psi4":
+            self.template.insert("1.0", PSI4_TEMPLATE)
         else:
             self.template.insert("1.0", "default template")
 

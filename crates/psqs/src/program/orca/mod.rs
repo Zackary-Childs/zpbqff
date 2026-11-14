@@ -31,39 +31,52 @@ impl Program for Orca {
         "inp"
     }
 
-    /// Write an ORCA input file.
-    ///
-    /// The template must contain `{{.procedure}}`, which expands to `Opt`,
-    /// `Freq`, or an empty string for a single-point calculation. It may also
-    /// contain `{{.geom}}` and `{{.charge}}`. For example:
+    /// Write an ORCA input file from the template, which may contain
+    /// `{{.geom}}` (on its own line, or followed by the closing `*`) and
+    /// `{{.charge}}`. For example:
     ///
     /// ```text
-    /// ! B3LYP def2-SVP VeryTightSCF {{.procedure}}
+    /// ! B3LYP def2-SVP VeryTightSCF TightOpt Freq
     /// * xyz {{.charge}} 1
     /// {{.geom}}
     /// *
     /// ```
+    ///
+    /// The optimization and frequency keywords on the `!` lines (`Opt`,
+    /// `TightOpt`, `VeryTightOpt`, ..., `Freq`, `NumFreq`, `AnFreq`) are
+    /// only used where they belong: the optimization gets all of them (and
+    /// `VeryTightOpt` if the template has no optimization keyword), the
+    /// single points get none of them, and a frequency calculation gets the
+    /// frequency keywords (or `Freq`). So `Opt Freq` in the template runs the
+    /// frequencies after the optimization, without making every single
+    /// point compute frequencies too.
+    ///
+    /// Older templates with `{{.procedure}}` give the same inputs as before:
+    /// it still becomes `Opt`, `Freq`, or nothing for a single point, and
+    /// since the template has no other optimization or frequency keywords,
+    /// nothing else changes.
     fn write_input(&self, job: &Job, proc: Procedure) {
-        let procedure = match proc {
-            Procedure::Opt => "Opt",
-            Procedure::Freq => "Freq",
-            Procedure::SinglePt => "",
-        };
-        let mut body = job.template.header.clone();
-        assert!(
-            body.contains("{{.procedure}}"),
-            "ORCA templates must contain {{{{.procedure}}}} so PBQFF can \
-             select optimization and single-point calculations"
-        );
         let geom = match &job.geom {
             Geom::Xyz(_) => geom_string(&job.geom),
             Geom::Zmat(_) => {
                 panic!("PBQFF does not support ORCA Z-matrix input")
             }
         };
-        body = body
+        let procedure = match proc {
+            Procedure::Opt => "Opt",
+            Procedure::Freq => "Freq",
+            Procedure::SinglePt => "",
+        };
+        let body = job
+            .template
+            .header
             .replace("{{.procedure}}", procedure)
-            .replace("{{.charge}}", &job.charge.to_string())
+            .replace("{{.charge}}", &job.charge.to_string());
+        let body = procedure_keywords(&body, proc);
+        // geom_string ends with a newline, so a {{.geom}} on its own line
+        // must not add another one before the closing *
+        let body = body
+            .replace("{{.geom}}\n", &geom)
             .replace("{{.geom}}", &geom);
 
         let filename = self.infile(job);
@@ -93,6 +106,16 @@ impl Program for Orca {
         parse_output(&contents, &outfile)
     }
 
+    /// ORCA's final energy evaluation after an optimization does not always
+    /// match a single point with the same input at the same geometry: with
+    /// B3LYP in ORCA 6.1 it was 1.7e-6 Eh higher, which shifted the harmonic
+    /// frequencies of water by up to 75 cm-1 and ruined the quartic force
+    /// constants. The displaced single points need a reference energy
+    /// computed exactly like them.
+    fn opt_energy_is_reference(&self) -> bool {
+        false
+    }
+
     fn associated_files(&self, job: &Job) -> Vec<String> {
         let filename = &job.filename;
         [
@@ -111,6 +134,85 @@ impl Program for Orca {
         ]
         .map(|extension| format!("{filename}{extension}"))
         .to_vec()
+    }
+}
+
+/// An optimization keyword: `Opt`, `TightOpt`, `VeryTightOpt`, `COpt`,
+/// `OptTS`, ...
+fn is_opt_keyword(word: &str) -> bool {
+    let w = word.to_ascii_lowercase();
+    w.ends_with("opt") || w.starts_with("opt")
+}
+
+/// A frequency keyword: `Freq`, `NumFreq`, `AnFreq`
+fn is_freq_keyword(word: &str) -> bool {
+    word.to_ascii_lowercase().ends_with("freq")
+}
+
+/// The keywords on the simple-input (`!`) lines of `body`
+fn simple_keywords(body: &str) -> impl Iterator<Item = &str> {
+    body.lines()
+        .filter_map(|line| line.trim_start().strip_prefix('!'))
+        .flat_map(|rest| {
+            rest.split('#').next().unwrap_or("").split_whitespace()
+        })
+}
+
+/// `body` without the keywords on its `!` lines for which `drop` is true.
+/// Lines left without keywords are removed; other lines are kept as they are.
+fn drop_keywords(body: &str, drop: impl Fn(&str) -> bool) -> String {
+    let mut out = String::with_capacity(body.len());
+    for line in body.split_inclusive('\n') {
+        let Some(rest) = line.trim_start().strip_prefix('!') else {
+            out.push_str(line);
+            continue;
+        };
+        let (words, comment) = match rest.find('#') {
+            Some(i) => (&rest[..i], rest[i..].trim_end()),
+            None => (rest, ""),
+        };
+        if !words.split_whitespace().any(&drop) {
+            out.push_str(line);
+            continue;
+        }
+        let kept: Vec<&str> =
+            words.split_whitespace().filter(|w| !drop(w)).collect();
+        if kept.is_empty() {
+            continue;
+        }
+        out.push('!');
+        for word in kept {
+            out.push(' ');
+            out.push_str(word);
+        }
+        if !comment.is_empty() {
+            out.push(' ');
+            out.push_str(comment);
+        }
+        out.push('\n');
+    }
+    out
+}
+
+/// Use the optimization and frequency keywords of the template only for
+/// the calculations they belong to; see [Orca::write_input].
+fn procedure_keywords(body: &str, proc: Procedure) -> String {
+    let has_opt = simple_keywords(body).any(is_opt_keyword);
+    let has_freq = simple_keywords(body).any(is_freq_keyword);
+    match proc {
+        Procedure::Opt if has_opt => body.to_owned(),
+        Procedure::Opt => format!("! VeryTightOpt\n{body}"),
+        Procedure::Freq => {
+            let body = drop_keywords(body, is_opt_keyword);
+            if has_freq {
+                body
+            } else {
+                format!("! Freq\n{body}")
+            }
+        }
+        Procedure::SinglePt => {
+            drop_keywords(body, |w| is_opt_keyword(w) || is_freq_keyword(w))
+        }
     }
 }
 
@@ -142,10 +244,21 @@ fn parse_output(
     let mut terminated = false;
     let mut geom_state = GeomState::None;
     let mut atoms = Vec::new();
+    // After an optimization, the geometry and energy are the first ones
+    // printed at the stationary point. Anything later, such as a numerical
+    // frequency calculation, may print others.
+    let mut at_stationary_point = false;
+    let mut final_geom = false;
+    let mut final_energy = false;
 
     for line in contents.lines() {
         let trimmed = line.trim();
-        if trimmed == "CARTESIAN COORDINATES (ANGSTROEM)" {
+        if trimmed.contains("FINAL ENERGY EVALUATION AT THE STATIONARY POINT") {
+            at_stationary_point = true;
+            atoms.clear();
+            continue;
+        }
+        if trimmed == "CARTESIAN COORDINATES (ANGSTROEM)" && !final_geom {
             atoms.clear();
             geom_state = GeomState::Header;
             continue;
@@ -185,16 +298,30 @@ fn parse_output(
             }
             GeomState::None => {}
         }
+        if at_stationary_point && !atoms.is_empty() {
+            final_geom = true;
+        }
 
         if line.trim_start().starts_with("PBQFF =") {
             pbqff_energy = parse_last_float(line, outfile)?;
-        } else if line.trim_start().starts_with("FINAL SINGLE POINT ENERGY") {
+        } else if line.trim_start().starts_with("FINAL SINGLE POINT ENERGY")
+            && !final_energy
+        {
             energy = parse_last_float(line, outfile)?;
+            final_energy = at_stationary_point;
         } else if line.trim_start().starts_with("TOTAL RUN TIME:") {
             time = parse_run_time(line);
         } else if line.contains("****ORCA TERMINATED NORMALLY****") {
             terminated = true;
         }
+    }
+
+    let imaginary = imaginary_modes(contents);
+    if imaginary > 0 {
+        log::warn!(
+            "{outfile}: the frequency calculation found {imaginary} \
+             imaginary mode(s), so this geometry is not a minimum"
+        );
     }
 
     let energy = pbqff_energy.or(energy);
@@ -210,6 +337,12 @@ fn parse_output(
         cart_geom: (!atoms.is_empty()).then_some(atoms),
         time,
     })
+}
+
+/// The number of imaginary modes in the frequency calculation in `contents`,
+/// if there is one.
+fn imaginary_modes(contents: &str) -> usize {
+    contents.matches("***imaginary mode***").count()
 }
 
 fn parse_last_float(

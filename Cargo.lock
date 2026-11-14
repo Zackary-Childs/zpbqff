@@ -877,6 +877,7 @@ dependencies = [
  "log",
  "nalgebra",
  "psqs",
+ "regex",
  "rustc-hash",
  "serde",
  "serde_json",

@@ -28,6 +28,13 @@ fn run(path: &str, other_files: &[&str]) -> std::io::Result<()> {
         read_to_string(dir.path().join("pbqff.log"))?,
     );
 
+    // the optimization's output is kept (normal coordinates move it to hff/)
+    let opt = ["opt/opt.out", "hff/opt/opt.out"];
+    assert!(
+        opt.iter().any(|f| dir.path().join(f).exists()),
+        "no optimization output in {opt:?}"
+    );
+
     // filter out essentially all of the numerical results just to check that
     // all of the sections are there
     with_settings!({

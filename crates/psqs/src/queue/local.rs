@@ -70,22 +70,12 @@ impl Queue for Local {
         todo!()
     }
 
+    /// Local jobs run to completion inside [`Queue::submit`], so nothing is
+    /// ever still "in the queue". Returning an empty set lets the drain loop
+    /// treat a job with missing output as dead and resubmit it (up to the
+    /// resubmission limit), the same as on a real scheduler.
     fn status(&self) -> HashSet<String> {
-        for dir in ["opt", "pts", "freqs"] {
-            let Ok(d) = std::fs::read_dir(dir) else {
-                log::error!("{dir} not found for status");
-                continue;
-            };
-            for f in d {
-                eprintln!("contents of {:?}", f.as_ref().unwrap());
-                eprintln!(
-                    "{}",
-                    std::fs::read_to_string(f.unwrap().path()).unwrap()
-                );
-                eprintln!("================");
-            }
-        }
-        panic!("no status available for Local queue");
+        HashSet::new()
     }
 
     fn no_del(&self) -> bool {
@@ -100,7 +90,7 @@ mod tests {
     use crate::{
         program::{
             cfour::Cfour, dftbplus::DFTBPlus, molpro::Molpro, mopac::Mopac,
-            orca::Orca,
+            orca::Orca, psi4::Psi4,
         },
         queue::templates,
     };
@@ -143,5 +133,6 @@ mod tests {
         cfour_local, &local(templates::LOCAL_CFOUR) => Cfour,
         dftb_local, &local(templates::LOCAL_DFTBPLUS) => DFTBPlus,
         orca_local, &local(templates::LOCAL_ORCA) => Orca,
+        psi4_local, &local(templates::LOCAL_PSI4) => Psi4::default(),
     }
 }

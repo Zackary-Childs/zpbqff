@@ -63,12 +63,20 @@ where
                 config.geometry.clone(),
                 template.clone(),
                 config.charge,
+                config.geom_opt_fail_continue,
             );
-            let geom = if let Err(e) = res {
-                panic!("optimize failed with {e:?}");
-            } else {
-                res.unwrap()
-            };
+            let (geom, converged) = res.unwrap_or_else(|_| {
+                crate::jobs_failed("geometry optimization", 1, false)
+            });
+            if !converged {
+                writeln!(
+                    w,
+                    "warning: the geometry optimization did not converge; \
+                     continuing from the last geometry it reached \
+                     (geom_opt_fail_continue = true)"
+                )
+                .unwrap();
+            }
             let geom = Geom::Xyz(geom.cart_geom.unwrap());
             writeln!(w, "Optimized Geometry:\n{geom}").unwrap();
             geom
@@ -135,7 +143,13 @@ where
                 &mut energies,
                 make_check(config.check_int, &dir),
             )
-            .expect("single-point energies failed");
+            .unwrap_or_else(|e| {
+                crate::jobs_failed(
+                    "single-point energies",
+                    e.len(),
+                    config.check_int > 0,
+                )
+            });
         eprintln!("total job time: {time:.1} sec");
 
         let _ = std::fs::create_dir(&freqs_dir);
@@ -181,7 +195,13 @@ where
                 &mut energies,
                 make_check(config.check_int, root_dir),
             )
-            .expect("single-point energies failed");
+            .unwrap_or_else(|e| {
+                crate::jobs_failed(
+                    "single-point energies",
+                    e.len(),
+                    config.check_int > 0,
+                )
+            });
         eprintln!("total job time: {time:.1} sec");
 
         let _ = std::fs::create_dir(&freqs_dir);
@@ -511,6 +531,7 @@ impl Sic {
         }
 
         // spectro
+        let input_geom = mol.clone();
         let mut spectro = Spectro::from(mol);
         spectro.header = SPECTRO_HEADER.to_vec();
         spectro.verbose = true;
@@ -524,7 +545,7 @@ impl Sic {
 
         if let Some(dir) = dir {
             let input = dir.as_ref().join("spectro.in");
-            spectro.write(input).unwrap();
+            crate::write_spectro_input(&spectro, &input_geom, input);
         }
 
         let output = spectro.run(spectro::Derivative::Quartic(f2, fc3, fc4));

@@ -96,7 +96,7 @@ impl Normal {
         writeln!(w, "Normal Coordinates:{lxm:.8}").unwrap();
         writeln!(w, "Harmonic Frequencies:").unwrap();
         for (i, (r, h)) in o.irreps.iter().zip(&o.harms).enumerate() {
-            writeln!(w, "{i:5}{r:>5}{h:8.1}").unwrap();
+            writeln!(w, "{:5}{r:>5}{h:8.1}", i + 1).unwrap();
         }
         self.lx = Some(lx);
         self.m12 = o.geom.weights().iter().map(|w| 1.0 / w.sqrt()).collect();
@@ -179,7 +179,13 @@ impl Normal {
                 &mut energies,
                 make_check(config.check_int, &dir),
             )
-            .expect("single-point energies failed");
+            .unwrap_or_else(|e| {
+                crate::jobs_failed(
+                    "single-point energies",
+                    e.len(),
+                    config.check_int > 0,
+                )
+            });
         eprintln!("total job time: {time:.1} sec");
         self.fit_freqs(Some(freqs_dir), &mut energies, taylor, step_size, w, o)
     }
@@ -297,7 +303,13 @@ impl Normal {
                 &mut energies,
                 make_check(config.check_int, &dir),
             )
-            .expect("single-point calculations failed");
+            .unwrap_or_else(|e| {
+                crate::jobs_failed(
+                    "single-point energies",
+                    e.len(),
+                    config.check_int > 0,
+                )
+            });
         eprintln!("total job time: {time:.1} sec");
         let DerivType::Findiff {
             targets, mut fcs, ..
@@ -484,7 +496,13 @@ where
                 &mut energies,
                 make_check(config.check_int, &dir),
             )
-            .expect("single-point calculations failed");
+            .unwrap_or_else(|e| {
+                crate::jobs_failed(
+                    "single-point energies",
+                    e.len(),
+                    config.check_int > 0,
+                )
+            });
         eprintln!("total job time: {time:.1} sec");
         let freqs_dir = dir.as_ref().join("freqs");
         let _ = std::fs::create_dir(&freqs_dir);

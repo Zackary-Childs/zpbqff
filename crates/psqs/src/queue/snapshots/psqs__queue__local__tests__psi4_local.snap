@@ -1,0 +1,10 @@
+---
+source: crates/psqs/src/queue/local.rs
+assertion_line: 131
+expression: got
+---
+export PSI4_CMD=${PSI4_CMD:-psi4}
+$PSI4_CMD opt0.in opt0.out
+$PSI4_CMD opt1.in opt1.out
+$PSI4_CMD opt2.in opt2.out
+$PSI4_CMD opt3.in opt3.out

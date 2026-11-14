@@ -7,8 +7,15 @@ expression: got
 #SBATCH --cpus-per-task=1
 #SBATCH --no-requeue
 #SBATCH --mem=8gb
- 
-export MOLPRO_CMD=${MOLPRO_CMD:-"molpro -t 1 --no-xml-output"}
+#SBATCH --export=ALL
+
+module load molpro
+
+export TMPDIR=/tmp/$USER/$SLURM_JOB_ID
+mkdir -p $TMPDIR
+trap 'rm -rf $TMPDIR' EXIT
+
+export MOLPRO_CMD=${MOLPRO_CMD:-"molpro -t ${SLURM_CPUS_PER_TASK:-1} --no-xml-output"}
 $MOLPRO_CMD opt0.inp
 $MOLPRO_CMD opt1.inp
 $MOLPRO_CMD opt2.inp

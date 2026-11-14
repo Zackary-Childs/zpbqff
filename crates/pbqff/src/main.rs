@@ -9,7 +9,7 @@ use pbqff::{
 use psqs::{
     program::{
         Program as ProgramBackend, cfour::Cfour, dftbplus::DFTBPlus,
-        molpro::Molpro, mopac::Mopac, orca::Orca,
+        molpro::Molpro, mopac::Mopac, orca::Orca, psi4::Psi4,
     },
     queue::{Queue as QueueBackend, local::Local, pbs::Pbs, slurm::Slurm},
 };
@@ -57,30 +57,38 @@ struct Args {
 use spectro::{Output, Spectro};
 
 fn dispatch(config: &Config, args: Args) -> (Spectro, Output) {
+    let psi4 = Psi4 { gpu: config.gpu };
     let program: &dyn ProgramBackend = match config.program {
         config::Program::Mopac => &Mopac,
         config::Program::Molpro => &Molpro,
         config::Program::DFTBPlus => &DFTBPlus,
         config::Program::Cfour => &Cfour,
         config::Program::Orca => &Orca,
+        config::Program::Psi4 => &psi4,
     };
     let queue: Box<dyn QueueBackend> = match config.queue {
-        config::Queue::Pbs => Box::new(Pbs::new(
-            config.chunk_size,
-            config.job_limit,
-            config.sleep_int,
-            "pts",
-            args.no_del,
-            config.resolved_queue_template(),
-        )),
-        config::Queue::Slurm => Box::new(Slurm::new(
-            config.chunk_size,
-            config.job_limit,
-            config.sleep_int,
-            "pts",
-            args.no_del,
-            config.resolved_queue_template(),
-        )),
+        config::Queue::Pbs => Box::new(
+            Pbs::new(
+                config.chunk_size,
+                config.job_limit,
+                config.sleep_int,
+                "pts",
+                args.no_del,
+                config.resolved_queue_template(),
+            )
+            .with_array_size(config.array_size),
+        ),
+        config::Queue::Slurm => Box::new(
+            Slurm::new(
+                config.chunk_size,
+                config.job_limit,
+                config.sleep_int,
+                "pts",
+                args.no_del,
+                config.resolved_queue_template(),
+            )
+            .with_array_size(config.array_size),
+        ),
         config::Queue::Local => Box::new(Local::new(
             config.chunk_size,
             config.job_limit,
@@ -133,7 +141,11 @@ fn dispatch(config: &Config, args: Args) -> (Spectro, Output) {
 }
 
 fn main() -> Result<(), std::io::Error> {
-    env_logger::init();
+    // show warnings unless RUST_LOG says otherwise; they go to pbqff.log
+    env_logger::Builder::from_env(
+        env_logger::Env::default().default_filter_or("warn"),
+    )
+    .init();
     let args = Args::parse();
     if args.version {
         println!("version: {}", version());

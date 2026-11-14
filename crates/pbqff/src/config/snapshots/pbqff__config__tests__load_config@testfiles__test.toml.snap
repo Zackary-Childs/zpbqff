@@ -1,7 +1,7 @@
 ---
-source: src/config/tests.rs
+source: crates/pbqff/src/config/tests.rs
+assertion_line: 12
 expression: "Config::load(path)"
-snapshot_kind: text
 ---
 Config {
     geometry: Zmat(
@@ -9,16 +9,21 @@ Config {
     ),
     optimize: true,
     charge: 0,
+    multiplicity: 1,
     step_size: 0.005,
     coord_type: Sic,
     template: "scfcrt=1.D-21 aux(precision=14 comp xp xs xw) PM6 THREADS=1",
     hybrid_template: "scfcrt=1.D-21 aux(precision=14 comp xp xs xw) PM6 THREADS=1",
     queue_template: None,
+    gpu: false,
+    gpu_queue_template: None,
+    geom_opt_fail_continue: false,
     program: Mopac,
     queue: Local,
     sleep_int: 2,
     job_limit: 2048,
     chunk_size: 1,
+    array_size: 0,
     findiff: false,
     check_int: 100,
     weights: None,

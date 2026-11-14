@@ -3,12 +3,36 @@ source: crates/psqs/src/queue/slurm.rs
 expression: got
 ---
 #!/bin/bash
-#SBATCH --ntasks=1
-#SBATCH --cpus-per-task=1
+#SBATCH --nodes=1
+#SBATCH --ntasks=8
 #SBATCH --no-requeue
-#SBATCH --mem=8gb
- 
-export ORCA_CMD=${ORCA_CMD:-orca}
+#SBATCH --mem=16gb
+#SBATCH --export=ALL
+
+export OMP_NUM_THREADS=${SLURM_NTASKS:-1}
+export ORCA_DIR=${ORCA_DIR:-$(dirname "$(command -v orca)")}
+export XTBEXE=$ORCA_DIR/xtb/xtb-dist/bin/xtb
+export PATH=$ORCA_DIR:$ORCA_DIR/xtb/xtb-dist/bin:$PATH
+export TMPDIR=/tmp/$USER.$SLURM_JOB_ID
+
+mkdir -p "$TMPDIR"
+trap 'rm -rf "$TMPDIR"' EXIT
+
+run_orca() {
+    input=$1
+    name=$(basename "${input%.inp}")
+    scratch="$TMPDIR/$name"
+    mkdir -p "$scratch"
+    cp "$input" "$scratch/$name.inp" || return
+    (
+        cd "$scratch" || exit 1
+        "$ORCA_DIR/orca" "$name.inp" '--bind-to core:overload-allowed --use-hwthread-cpus'
+    )
+    status=$?
+    rm -rf "$scratch"
+    return $status
+}
+ORCA_CMD=run_orca
 $ORCA_CMD opt0.inp > opt0.out 2>&1
 $ORCA_CMD opt1.inp > opt1.out 2>&1
 $ORCA_CMD opt2.inp > opt2.out 2>&1

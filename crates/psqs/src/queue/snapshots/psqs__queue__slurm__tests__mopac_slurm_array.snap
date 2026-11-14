@@ -1,0 +1,28 @@
+---
+source: crates/psqs/src/queue/slurm.rs
+expression: got
+---
+#!/bin/bash
+#SBATCH --job-name=array0.slurm
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=1
+#SBATCH -o [dir]/array0.slurm_%a.out
+#SBATCH --no-requeue
+#SBATCH --mem=1gb
+#SBATCH --export=ALL
+#SBATCH --array=0-1
+
+export MOPAC_CMD=${MOPAC_CMD:-mopac}
+echo $SLURM_JOB_ID
+date
+hostname
+case "$SLURM_ARRAY_TASK_ID" in
+0)
+$MOPAC_CMD pts/job.0.mop
+$MOPAC_CMD pts/job.1.mop
+;;
+1)
+$MOPAC_CMD pts/job.2.mop
+$MOPAC_CMD pts/job.3.mop
+;;
+esac

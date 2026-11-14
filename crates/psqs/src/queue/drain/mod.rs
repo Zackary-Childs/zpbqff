@@ -46,6 +46,14 @@ pub(crate) trait Drain {
 
     fn procedure(&self) -> Procedure;
 
+    /// Whether to keep the files of finished jobs instead of deleting them.
+    /// Optimizations keep theirs, which are few and worth reading (an ORCA
+    /// `Opt Freq` job, for example, holds the harmonic frequencies at the
+    /// optimized geometry).
+    fn keep_files(&self) -> bool {
+        false
+    }
+
     fn set_result(
         &self,
         dst: &mut [Self::Item],
@@ -118,6 +126,16 @@ pub(crate) trait Drain {
         let mut iter = 0;
         const MAX_RETRIES: usize = 5;
         let mut retries = HashMap::new();
+        // how many times each job has been resubmitted because its output
+        // never appeared, keyed by the job's original filename (resubmitted
+        // jobs get `_redo` appended to their filename each time). without
+        // this cap, a job that dies before writing any output (bad template,
+        // missing program, node failure) is resubmitted forever
+        let max_resubs = max_resubmissions();
+        let mut resub_counts: HashMap<String, usize> = HashMap::new();
+        // why the scheduler says a job ended, looked up once per job ID for
+        // the messages about missing output
+        let mut job_failures: HashMap<String, Option<String>> = HashMap::new();
         loop {
             let loop_time = std::time::Instant::now();
             if chunks.peek().is_none() {
@@ -162,26 +180,37 @@ pub(crate) trait Drain {
                         to_remove.push(i);
                         job_time += res.time;
                         self.set_result(dst, job, res);
-                        for f in program.associated_files(job) {
-                            dump.send(f);
+                        if !self.keep_files() {
+                            for f in program.associated_files(job) {
+                                dump.send(f);
+                            }
                         }
                         finished += 1;
                         remaining -= 1;
                         let job_name = job.pbs_file.as_str();
-                        let mut count = match slurm_jobs.get_mut(job_name) {
-                            Some(n) => *n,
+                        // count down the jobs left in this submit script.
+                        // (this used to decrement a copy, so scripts holding
+                        // more than one job were never cleaned up)
+                        let count = match slurm_jobs.get_mut(job_name) {
+                            Some(n) => {
+                                *n = n.saturating_sub(1);
+                                *n
+                            }
                             None => {
                                 eprintln!(
                                     "failed to find {job_name} in slurm_jobs"
                                 );
-                                1
+                                0
                             }
                         };
-                        count -= 1;
                         if count == 0 {
                             // delete the submit script and output file
                             dump.send(job_name.to_string());
                             dump.send(format!("{job_name}.out"));
+                            // job arrays write one output file per task
+                            for f in array_outputs(job_name) {
+                                dump.send(f);
+                            }
                         }
                     }
                     Err(e) => {
@@ -191,6 +220,9 @@ pub(crate) trait Drain {
                                 log::warn!("job failed with `{e}`");
                                 failed_jobs.insert(filename);
                             }
+                        } else if failed_jobs.contains(&job.filename) {
+                            // already gave up on this job below; it stays in
+                            // cur_jobs only so it is reported as failed
                         } else if !qstat.contains(&job.job_id) {
                             // to avoid temporary file system issues, check a
                             // few times before resubmitting. this should avoid
@@ -212,9 +244,40 @@ pub(crate) trait Drain {
                                     job.modtime = time;
                                 } else {
                                     // actual resubmission path
+                                    let original = job
+                                        .filename
+                                        .trim_end_matches("_redo")
+                                        .to_owned();
+                                    let count = resub_counts
+                                        .entry(original.clone())
+                                        .or_insert(0);
+                                    let why = job_failures
+                                        .entry(job.job_id.clone())
+                                        .or_insert_with(|| {
+                                            queue.job_failure(&job.job_id)
+                                        })
+                                        .as_ref()
+                                        .map(|w| format!(" ({w})"))
+                                        .unwrap_or_default();
+                                    if *count >= max_resubs {
+                                        eprintln!(
+                                            "giving up on {original}: \
+                                             resubmitted {count} time(s) and its \
+                                             output never appeared{why}. check \
+                                             {}.out for the scheduler's error \
+                                             (set PSQS_MAX_RESUB to change \
+                                             the limit)",
+                                            job.pbs_file
+                                        );
+                                        failed_jobs
+                                            .insert(job.filename.clone());
+                                        continue;
+                                    }
+                                    *count += 1;
                                     eprintln!(
-                                        "resubmitting {} (id={}) for {:?}",
-                                        job.filename, job.job_id, e
+                                        "resubmitting {} (id={}, attempt \
+                                         {}/{max_resubs}) for {:?}{why}",
+                                        job.filename, job.job_id, *count, e
                                     );
                                     if *NO_RESUB {
                                         eprintln!(
@@ -292,7 +355,16 @@ pub(crate) trait Drain {
             }
             if finished == 0 {
                 wait(queue, &mut time, iter, remaining);
-                qstat = queue.status();
+                match queue.poll_status() {
+                    Some(status) => qstat = status,
+                    // keep the last list, so that running jobs are not taken
+                    // for finished ones whose output never appeared
+                    None => eprintln!(
+                        "could not check the queue, keeping the previous list \
+                         of {} running jobs",
+                        qstat.len()
+                    ),
+                }
             } else if total_jobs - remaining
                 > *cleanup_intervals.peek().unwrap_or(&total_jobs)
             {
@@ -410,9 +482,17 @@ pub(crate) trait Drain {
         <Self as Drain>::Item: Clone + Serialize,
     {
         use rayon::prelude::*;
+        let nchunks = (job_limit - cur_jobs.len()) / queue.chunk_size();
+        let array_size = queue.array_size();
+        if array_size > 1 {
+            return self.receive_arrays(
+                program, chunks, nchunks, array_size, cur_jobs, queue, dir,
+                slurm_jobs, time, qstat, last_chunk,
+            );
+        }
         let works: Vec<_> = chunks
             .borrow_mut()
-            .take((job_limit - cur_jobs.len()) / queue.chunk_size())
+            .take(nchunks)
             // NOTE par_bridge does NOT preserve order
             .par_bridge()
             .map(|(chunk_num, jobs)| {
@@ -450,6 +530,119 @@ pub(crate) trait Drain {
             }
         }
         ret
+    }
+
+    /// Like [`Drain::receive_jobs`], but submit the chunks as job arrays of
+    /// up to `array_size` tasks (one task per chunk). A group with a single
+    /// chunk is submitted as an ordinary job.
+    #[allow(clippy::too_many_arguments)]
+    fn receive_arrays<Q>(
+        &self,
+        program: &dyn Program,
+        chunks: &mut Peekable<Fuse<Enumerate<ChunksMut<Job>>>>,
+        nchunks: usize,
+        array_size: usize,
+        cur_jobs: &mut Vec<Job>,
+        queue: &Q,
+        dir: &str,
+        slurm_jobs: &mut HashMap<String, usize>,
+        time: &mut timer::Timer,
+        qstat: &mut HashSet<String>,
+        last_chunk: &mut Option<usize>,
+    ) -> usize
+    where
+        Self: Sync,
+        Q: Queue + ?Sized,
+        <Self as Drain>::Item: Clone + Serialize,
+    {
+        use rayon::prelude::*;
+        let taken: Vec<(usize, &mut [Job])> =
+            chunks.borrow_mut().take(nchunks).collect();
+        let ret = taken.len();
+        let mut groups: Vec<Vec<(usize, &mut [Job])>> = Vec::new();
+        for chunk in taken {
+            match groups.last_mut() {
+                Some(g) if g.len() < array_size => g.push(chunk),
+                _ => groups.push(vec![chunk]),
+            }
+        }
+        let works: Vec<_> = groups
+            .into_par_iter()
+            .map(|mut group| {
+                let now = std::time::Instant::now();
+                let (sj, wi, ws, ss) = if group.len() == 1 {
+                    let (n, jobs) = &mut group[0];
+                    queue.build_chunk(program, dir, jobs, *n, self.procedure())
+                } else {
+                    queue.build_array(
+                        program,
+                        dir,
+                        &mut group,
+                        self.procedure(),
+                    )
+                };
+                let last = group.iter().map(|(n, _)| *n).max().unwrap();
+                log::debug!(
+                    "submitted chunks {}..={last} after {:.1} s",
+                    group[0].0,
+                    now.elapsed().as_millis() as f64 / 1000.0
+                );
+                let jobs: Vec<Job> =
+                    group.iter().flat_map(|(_, j)| j.to_vec()).collect();
+                let job_id = jobs[0].job_id.clone();
+                (jobs, sj, job_id, wi, ws, ss, last)
+            })
+            .collect();
+        for (jobs, sj, job_id, wi, ws, ss, cn) in works {
+            slurm_jobs.extend(sj);
+            time.writing_input += wi;
+            time.writing_script += ws;
+            time.submitting_script += ss;
+            qstat.insert(job_id);
+            cur_jobs.extend(jobs);
+            *last_chunk = Some(last_chunk.map_or(cn, |n| n.max(cn)));
+        }
+        ret
+    }
+}
+
+/// The per-task scheduler output files (`script_N.out`) of the job array
+/// whose submit script is `script`. Empty for ordinary submit scripts.
+fn array_outputs(script: &str) -> Vec<String> {
+    let path = Path::new(script);
+    let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+        return Vec::new();
+    };
+    if !name.starts_with("array") {
+        return Vec::new();
+    }
+    let dir = path.parent().unwrap_or(Path::new("."));
+    let prefix = format!("{name}_");
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    entries
+        .filter_map(|e| e.ok())
+        .filter_map(|e| e.file_name().into_string().ok())
+        .filter(|f| f.starts_with(&prefix) && f.ends_with(".out"))
+        .map(|f| dir.join(f).to_string_lossy().into_owned())
+        .collect()
+}
+
+/// The maximum number of times a single job is resubmitted after its output
+/// fails to appear. Defaults to 3 and can be changed with the
+/// `PSQS_MAX_RESUB` environment variable.
+fn max_resubmissions() -> usize {
+    const DEFAULT: usize = 3;
+    match std::env::var("PSQS_MAX_RESUB") {
+        Ok(v) => v.trim().parse().unwrap_or_else(|_| {
+            eprintln!(
+                "ignoring PSQS_MAX_RESUB={v:?}: not a whole number, \
+                 using {DEFAULT}"
+            );
+            DEFAULT
+        }),
+        Err(_) => DEFAULT,
     }
 }
 
@@ -491,6 +684,10 @@ impl Drain for Opt {
 
     fn procedure(&self) -> Procedure {
         Procedure::Opt
+    }
+
+    fn keep_files(&self) -> bool {
+        true
     }
 
     fn set_result(
@@ -535,6 +732,10 @@ impl Drain for Both {
 
     fn procedure(&self) -> Procedure {
         Procedure::Opt
+    }
+
+    fn keep_files(&self) -> bool {
+        true
     }
 
     fn set_result(

@@ -27,6 +27,20 @@ mod drain;
 
 pub use drain::Check;
 
+/// Reduce a scheduler job ID to its numeric part, so the IDs returned by
+/// `sbatch`/`qsub` match the ones listed by `squeue`/`qstat` for plain jobs
+/// (`819446.maple`), Slurm array tasks (`12345_7`, `12345_[8-100]`) and PBS
+/// arrays (`12345[].maple`). An ID with no leading digits is returned as is.
+pub fn base_job_id(id: &str) -> String {
+    let digits: String =
+        id.chars().take_while(|c| c.is_ascii_digit()).collect();
+    if digits.is_empty() {
+        id.to_owned()
+    } else {
+        digits
+    }
+}
+
 #[derive(PartialEq, Eq, Debug)]
 pub struct Resubmit {
     pub inp_file: String,
@@ -59,26 +73,81 @@ pub trait Queue: Sync + Debug {
     /// Return the jobs found in the queue based on [`Self::stat_cmd`].
     fn status(&self) -> HashSet<String>;
 
+    /// Like [`Self::status`], but None if the queue could not be checked
+    /// this time (the status command failed), so that the jobs are not taken
+    /// for finished just because the scheduler was busy.
+    fn poll_status(&self) -> Option<HashSet<String>> {
+        Some(self.status())
+    }
+
+    /// Why the scheduler says job `job_id` ended, if it ended in a way that
+    /// explains missing output (out of memory, time limit, node failure,
+    /// ...), for the messages about resubmitted and failed jobs.
+    fn job_failure(&self, _job_id: &str) -> Option<String> {
+        None
+    }
+
+    /// Whether the jobs of `program` have to run in the directory of their
+    /// submission script. Their scripts are then submitted from that
+    /// directory, and refer to it and to the input files by their base
+    /// names. See [`Program::submit_from_script_dir`].
+    fn run_in_script_dir(&self, _program: &dyn Program) -> bool {
+        false
+    }
+
     /// Return `true` if all output files should be preserved.
     fn no_del(&self) -> bool;
 
     /// The submission-script template selected during configuration.
     fn template(&self) -> &str;
 
+    /// The number of chunks to submit together as one job array. 0 or 1
+    /// means no arrays: every chunk is its own job.
+    fn array_size(&self) -> usize {
+        0
+    }
+
+    /// The header line that turns a submission script into an array of
+    /// `ntasks` tasks numbered from 0, or `None` if this queue has no arrays.
+    fn array_directive(&self, _ntasks: usize) -> Option<String> {
+        None
+    }
+
+    /// The environment variable holding the array task index.
+    fn array_index_var(&self) -> &'static str {
+        ""
+    }
+
+    /// What replaces `.out` in the template's output-file name for an array,
+    /// so each task gets its own scheduler output file.
+    fn array_output_suffix(&self) -> &'static str {
+        ".out"
+    }
+
     /// Submit `filename` to the queue and return the job ID.
-    fn submit(&self, _program: &dyn Program, filename: &str) -> String {
+    fn submit(&self, program: &dyn Program, filename: &str) -> String {
         const MAX_ATTEMPTS: u64 = 10;
+        let mut cmd = Command::new(self.submit_command());
+        if self.run_in_script_dir(program) {
+            let path = Path::new(filename);
+            cmd.arg(path.file_name().unwrap());
+            if let Some(dir) =
+                path.parent().filter(|d| !d.as_os_str().is_empty())
+            {
+                cmd.current_dir(dir);
+            }
+        } else {
+            cmd.arg(filename);
+        }
         let mut wait = 1;
         for attempt in 1..=MAX_ATTEMPTS {
-            match Command::new(self.submit_command()).arg(filename).output() {
+            match cmd.output() {
                 Ok(s) if s.status.success() => {
                     let raw =
                         str::from_utf8(&s.stdout).unwrap().trim().to_string();
-                    return raw
-                        .split_whitespace()
-                        .last()
-                        .unwrap_or("")
-                        .to_string();
+                    return base_job_id(
+                        raw.split_whitespace().last().unwrap_or(""),
+                    );
                 }
                 Ok(s) => {
                     eprintln!(
@@ -119,7 +188,7 @@ pub trait Queue: Sync + Debug {
             .template()
             .to_owned()
             .replace("{{.basename}}", basename.to_str().unwrap())
-            .replace("{{.filename}}", filename);
+            .replace("{{.filename}}", &self.script_name(program, filename));
         for f in infiles {
             let f = self.program_filename(program, f);
             writeln!(body, "{}", program.command(&f)).unwrap();
@@ -129,13 +198,31 @@ pub trait Queue: Sync + Debug {
         };
     }
 
-    /// Adjust the input filename used inside a submission script.
+    /// Adjust the input filename used inside a submission script: its base
+    /// name if the job runs in the script's directory (see
+    /// [`Self::run_in_script_dir`]).
     fn program_filename(
         &self,
-        _program: &dyn Program,
+        program: &dyn Program,
         filename: &str,
     ) -> String {
-        filename.to_owned()
+        if self.run_in_script_dir(program) {
+            Path::new(filename)
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .into_owned()
+        } else {
+            filename.to_owned()
+        }
+    }
+
+    /// The name of the submission script `filename` as seen by the job
+    /// itself, which `{{.filename}}` in the template becomes: the base name if
+    /// the job runs in the script's directory, so that an output file such as
+    /// `{{.filename}}.out` ends up next to the script either way.
+    fn script_name(&self, program: &dyn Program, filename: &str) -> String {
+        self.program_filename(program, filename)
     }
 
     /// take a name of a Program input file with the extension attached, replace
@@ -180,6 +267,113 @@ pub trait Queue: Sync + Debug {
         proc: Procedure,
     ) -> (HashMap<String, usize>, Duration, Duration, Duration) {
         self.build_chunk_inner(program, dir, "main", chunk_num, jobs, proc)
+    }
+
+    /// Write a job-array submission script to `filename`. `tasks[i]` holds
+    /// the input files run by array task `i`. The scheduler header comes from
+    /// the template, with the array directive added and the output file made
+    /// per-task; the rest of the template runs in every task before a `case`
+    /// on the task index picks that task's commands.
+    fn write_array_script(
+        &self,
+        program: &dyn Program,
+        tasks: &[Vec<String>],
+        filename: &str,
+    ) {
+        use std::fmt::Write;
+        let path = Path::new(filename);
+        let basename = path.file_name().unwrap().to_str().unwrap();
+        let script_name = self.script_name(program, filename);
+        let suffix = self.array_output_suffix();
+        let body = self
+            .template()
+            .replace("{{.basename}}.out", &format!("{basename}{suffix}"))
+            .replace("{{.filename}}.out", &format!("{script_name}{suffix}"))
+            .replace("{{.basename}}", basename)
+            .replace("{{.filename}}", &script_name);
+        let directive = self
+            .array_directive(tasks.len())
+            .expect("write_array_script called on a queue without arrays");
+        let mut lines: Vec<String> = body.lines().map(str::to_owned).collect();
+        // put the directive after the last scheduler line in the header, or
+        // right after the shebang if there are none
+        let header_len = lines
+            .iter()
+            .take_while(|l| l.trim().is_empty() || l.starts_with('#'))
+            .count();
+        let at = lines[..header_len]
+            .iter()
+            .rposition(|l| l.starts_with("#SBATCH") || l.starts_with("#PBS"))
+            .map(|i| i + 1)
+            .unwrap_or(usize::from(
+                lines.first().is_some_and(|l| l.starts_with("#!")),
+            ));
+        lines.insert(at, directive);
+        let mut body = lines.join("\n");
+        writeln!(body).unwrap();
+        writeln!(body, "case \"${}\" in", self.array_index_var()).unwrap();
+        for (i, files) in tasks.iter().enumerate() {
+            writeln!(body, "{i})").unwrap();
+            for f in files {
+                let f = self.program_filename(program, f);
+                writeln!(body, "{}", program.command(&f)).unwrap();
+            }
+            writeln!(body, ";;").unwrap();
+        }
+        writeln!(body, "esac").unwrap();
+        if std::fs::write(filename, body).is_err() {
+            panic!("write_array_script: failed to create {filename}");
+        };
+    }
+
+    /// Like [`Queue::build_chunk`], but submit all of `chunks` as a single job
+    /// array, one task per chunk. The array script is named after the first
+    /// chunk's number.
+    fn build_array(
+        &self,
+        program: &dyn Program,
+        dir: &str,
+        chunks: &mut [(usize, &mut [Job])],
+        proc: Procedure,
+    ) -> (HashMap<String, usize>, Duration, Duration, Duration) {
+        let mut input = Duration::default();
+        let mut script = Duration::default();
+        let mut submit = Duration::default();
+        let first = chunks[0].0;
+        let queue_file =
+            format!("{}/array{}.{}", dir, first, self.script_ext());
+        let mut njobs = 0;
+        let mut tasks = Vec::with_capacity(chunks.len());
+        for (_, jobs) in chunks.iter_mut() {
+            let mut files = Vec::with_capacity(jobs.len());
+            for job in jobs.iter_mut() {
+                time!(e, {
+                    program.write_input(job, proc);
+                });
+                input += e;
+                job.pbs_file = queue_file.clone();
+                files.push(job.filename.clone());
+                njobs += 1;
+            }
+            tasks.push(files);
+        }
+        time!(e, {
+            self.write_array_script(program, &tasks, &queue_file);
+        });
+        script += e;
+        let job_id;
+        time!(e, {
+            job_id = self.submit(program, &queue_file);
+        });
+        submit += e;
+        for (_, jobs) in chunks.iter_mut() {
+            for job in jobs.iter_mut() {
+                job.job_id = job_id.clone();
+            }
+        }
+        let mut slurm_jobs = HashMap::new();
+        slurm_jobs.insert(queue_file, njobs);
+        (slurm_jobs, input, script, submit)
     }
 
     fn build_chunk_inner(

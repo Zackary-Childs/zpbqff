@@ -21,6 +21,7 @@ HCC =               147.81488230
 }
 optimize = true
 charge = 0
+multiplicity = 1
 step_size = 0.005
 coord_type = sic
 template = scfcrt=1.D-21 aux(precision=14 comp xp xs xw) PM6 THREADS=1
@@ -31,6 +32,7 @@ queue = local
 sleep_int = 2
 job_limit = 2048
 chunk_size = 1
+array_size = 0
 findiff = false
 check_int = 100
 dummy_atoms = None
@@ -76,25 +78,25 @@ ZPT =   6673.9
 Rotational Constants (cm-1):
 [Rotational Constants]
 Coriolis Resonances:
-    4    3    C
-    5    4    A
+    5    4    C
     6    5    A
-    7    6    B
-    8    5    B
-    8    7    A
+    7    6    A
+    8    7    B
+    9    6    B
+    9    8    A
 
 Type 1 Fermi Resonances:
-    5    2
-    6    2
-    7    2
-    8    2
+    6    3
+    7    3
+    8    3
+    9    3
 
 Type 2 Fermi Resonances:
-    3    2    0
-    4    2    1
-    6    2    1
-    6    4    2
-    8    2    0
+    4    3    1
+    5    3    2
+    7    3    2
+    7    5    3
+    9    3    1
 
 Harmonic force constants (cm-1)
     1    1    <float>

@@ -135,17 +135,19 @@ impl Display for Output {
 
         writeln!(f, "\nCoriolis Resonances:")?;
         for Coriolis { i, j, axis } in coriolis {
-            writeln!(f, "{i:5}{j:5}{axis:>5}")?;
+            // modes are stored 0-based but printed 1-based, like the
+            // frequency table above
+            writeln!(f, "{:5}{:5}{axis:>5}", i + 1, j + 1)?;
         }
 
         writeln!(f, "\nType 1 Fermi Resonances:")?;
         for Fermi1 { i, j } in fermi1 {
-            writeln!(f, "{i:5}{j:5}")?;
+            writeln!(f, "{:5}{:5}", i + 1, j + 1)?;
         }
 
         writeln!(f, "\nType 2 Fermi Resonances:")?;
         for Fermi2 { i, j, k } in fermi2 {
-            writeln!(f, "{i:5}{j:5}{k:5}")?;
+            writeln!(f, "{:5}{:5}{:5}", i + 1, j + 1, k + 1)?;
         }
 
         let nvib = harms.len();

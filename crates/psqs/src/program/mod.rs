@@ -16,6 +16,7 @@ pub mod dftbplus;
 pub mod molpro;
 pub mod mopac;
 pub mod orca;
+pub mod psi4;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ProgramResult {
@@ -127,6 +128,21 @@ pub trait Program: Sync + Debug {
     /// Return all filenames associated with `job` for deletion when it
     /// finishes.
     fn associated_files(&self, job: &Job) -> Vec<String>;
+
+    /// Whether the energy read from an optimization's output can be used as
+    /// the reference energy for the displaced single points. If not, the
+    /// reference energy comes from a separate single point at the optimized
+    /// geometry, written from the same template as the displaced points.
+    fn opt_energy_is_reference(&self) -> bool {
+        true
+    }
+
+    /// After an optimization that ran out of steps without converging, the
+    /// last geometry it reached, if the program reports one (only Psi4 does).
+    /// pbqff can then continue from it (`geom_opt_fail_continue`).
+    fn failed_opt_geom(&self, _filename: &str) -> Option<Vec<Atom>> {
+        None
+    }
 
     /// Build the jobs described by `moles` in memory, but don't write any of
     /// their files yet

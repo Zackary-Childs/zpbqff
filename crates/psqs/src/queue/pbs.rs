@@ -15,6 +15,7 @@ pub struct Pbs {
     pub dir: &'static str,
     pub no_del: bool,
     pub template: String,
+    pub array_size: usize,
 }
 
 impl Pbs {
@@ -33,7 +34,15 @@ impl Pbs {
             dir,
             no_del,
             template,
+            array_size: 0,
         }
+    }
+
+    /// Submit `n` chunks at a time as one job array (0 or 1 turns arrays
+    /// off). The server's max_array_size limits how large this can be.
+    pub fn with_array_size(mut self, n: usize) -> Self {
+        self.array_size = n;
+        self
     }
 }
 
@@ -62,11 +71,9 @@ fn submit_inner(
                 }
                 let raw =
                     std::str::from_utf8(&s.stdout).unwrap().trim().to_string();
-                return Ok(raw
-                    .split_whitespace()
-                    .last()
-                    .unwrap_or("no jobid")
-                    .to_string());
+                return Ok(crate::queue::base_job_id(
+                    raw.split_whitespace().last().unwrap_or("no jobid"),
+                ));
             }
             Err(e) => return Err(e),
         }
@@ -97,24 +104,28 @@ impl Queue for Pbs {
         submit_inner(&mut cmd, self.sleep_int).unwrap()
     }
 
-    fn program_filename(
-        &self,
-        program: &dyn Program,
-        filename: &str,
-    ) -> String {
-        if program.submit_from_script_dir() {
-            Path::new(filename)
-                .file_name()
-                .unwrap()
-                .to_string_lossy()
-                .into_owned()
-        } else {
-            filename.to_owned()
-        }
+    fn run_in_script_dir(&self, program: &dyn Program) -> bool {
+        program.submit_from_script_dir()
     }
 
     fn submit_command(&self) -> &str {
         "qsub"
+    }
+
+    fn array_size(&self) -> usize {
+        self.array_size
+    }
+
+    fn array_directive(&self, ntasks: usize) -> Option<String> {
+        Some(format!("#PBS -J 0-{}", ntasks - 1))
+    }
+
+    fn array_index_var(&self) -> &'static str {
+        "PBS_ARRAY_INDEX"
+    }
+
+    fn array_output_suffix(&self) -> &'static str {
+        "_^array_index^.out"
     }
 
     fn chunk_size(&self) -> usize {
@@ -150,21 +161,70 @@ impl Queue for Pbs {
     }
 
     fn status(&self) -> HashSet<String> {
-        let mut ret = HashSet::new();
-        let lines = self.stat_cmd();
-        // skip to end of header
-        let lines = lines.lines().skip_while(|l| !l.contains("-----------"));
-        for line in lines {
-            let fields: Vec<_> = line.split_whitespace().collect();
-            assert!(fields.len() == 11);
-            ret.insert(fields[0].to_string());
+        parse_qstat(&self.stat_cmd())
+    }
+
+    /// Like [Self::status], but None if qstat keeps failing, so that a busy
+    /// server does not make every job look finished
+    fn poll_status(&self) -> Option<HashSet<String>> {
+        let user = std::env::var("USER").expect("couldn't find $USER env var");
+        let mut wait = 1;
+        for attempt in 1..=STATUS_ATTEMPTS {
+            match Command::new("qstat").args(["-u", &user]).output() {
+                Ok(out) if out.status.success() => {
+                    return Some(parse_qstat(&String::from_utf8_lossy(
+                        &out.stdout,
+                    )));
+                }
+                Ok(out) => log::warn!(
+                    "qstat failed (attempt {attempt}/{STATUS_ATTEMPTS}): {}",
+                    String::from_utf8_lossy(&out.stderr).trim()
+                ),
+                Err(e) => log::warn!(
+                    "failed to run qstat (attempt {attempt}/{STATUS_ATTEMPTS}): \
+                     {e}"
+                ),
+            }
+            if attempt < STATUS_ATTEMPTS {
+                std::thread::sleep(Duration::from_secs(wait));
+                wait *= 2;
+            }
         }
-        ret
+        None
     }
 
     fn no_del(&self) -> bool {
         self.no_del
     }
+}
+
+/// how many times to try qstat before giving up for this check
+const STATUS_ATTEMPTS: u64 = 4;
+
+/// The jobs in `qstat -u $USER` output. Lines that do not look like jobs are
+/// skipped with a warning instead of stopping pbqff.
+fn parse_qstat(out: &str) -> HashSet<String> {
+    let mut ret = HashSet::new();
+    // skip to the end of the header
+    let lines = out
+        .lines()
+        .skip_while(|l| !l.contains("-----------"))
+        .skip(1);
+    for line in lines {
+        let fields: Vec<_> = line.split_whitespace().collect();
+        if fields.len() != 11 {
+            if !line.trim().is_empty() {
+                log::warn!(
+                    "skipping unexpected line in qstat output: `{line}`"
+                );
+            }
+            continue;
+        }
+        // arrays show up as 12345[].maple; jobs in an array are tracked by
+        // the array's ID
+        ret.insert(crate::queue::base_job_id(fields[0]));
+    }
+    ret
 }
 
 #[cfg(test)]
@@ -174,7 +234,7 @@ mod tests {
     use crate::{
         program::{
             cfour::Cfour, dftbplus::DFTBPlus, molpro::Molpro, mopac::Mopac,
-            orca::Orca,
+            orca::Orca, psi4::Psi4,
         },
         queue::templates,
     };
@@ -189,6 +249,7 @@ mod tests {
             dir: "/tmp",
             no_del: false,
             template: template.to_owned(),
+            array_size: 0,
         }
     }
 
@@ -226,5 +287,56 @@ mod tests {
         cfour_pbs, &pbs(templates::PBS_CFOUR) => Cfour,
         dftb_pbs, &pbs(templates::PBS_DFTBPLUS) => DFTBPlus,
         orca_pbs, &pbs(templates::PBS_ORCA) => Orca,
+        psi4_pbs, &pbs(templates::PBS_PSI4) => Psi4::default(),
+        psi4_gpu_pbs, &pbs(templates::PBS_PSI4_GPU) => Psi4 { gpu: true },
+    }
+
+    /// two array tasks of two jobs each, written to a fixed path so the
+    /// snapshot is stable
+    #[test]
+    fn mopac_pbs_array() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("array0.pbs");
+        let tasks = vec![
+            vec!["pts/job.0".to_owned(), "pts/job.1".to_owned()],
+            vec!["pts/job.2".to_owned(), "pts/job.3".to_owned()],
+        ];
+        Queue::write_array_script(
+            &pbs(templates::PBS_MOPAC),
+            &Mopac,
+            &tasks,
+            file.to_str().unwrap(),
+        );
+        let got = std::fs::read_to_string(&file)
+            .unwrap()
+            .replace(dir.path().to_str().unwrap(), "[dir]");
+        assert_snapshot!(got);
+    }
+
+    #[test]
+    fn qstat_output() {
+        let out = "
+maple:
+                                                            Req'd  Req'd   Elap
+Job ID          Username Queue    Jobname    SessID NDS TSK Memory Time  S Time
+--------------- -------- -------- ---------- ------ --- --- ------ ----- - -----
+7829196.maple   r3750    workq    semp-doub*  17971   1  16   32gb 240:0 R 00:15
+7829400[].maple r3750    workq    main0.pbs     --    1   1    2gb 240:0 Q   --
+";
+        let got = parse_qstat(out);
+        let want: HashSet<String> =
+            ["7829196", "7829400"].map(str::to_owned).into();
+        assert_eq!(got, want);
+        assert!(parse_qstat("").is_empty());
+    }
+
+    #[test]
+    fn base_job_ids() {
+        use crate::queue::base_job_id;
+        assert_eq!(base_job_id("819446.maple"), "819446");
+        assert_eq!(base_job_id("12345[].maple"), "12345");
+        assert_eq!(base_job_id("12345_7"), "12345");
+        assert_eq!(base_job_id("12345_[8-100]"), "12345");
+        assert_eq!(base_job_id("local"), "local");
     }
 }

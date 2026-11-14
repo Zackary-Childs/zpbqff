@@ -1,0 +1,33 @@
+---
+source: crates/psqs/src/queue/pbs.rs
+expression: got
+---
+#!/bin/sh
+#PBS -N array0.pbs
+#PBS -S /bin/bash
+#PBS -j oe
+#PBS -o [dir]/array0.pbs_^array_index^.out
+#PBS -W umask=022
+#PBS -l walltime=1000:00:00
+#PBS -l ncpus=1
+#PBS -l mem=1gb
+#PBS -q workq
+#PBS -V
+#PBS -J 0-1
+
+module load openpbs
+
+export WORKDIR=$PBS_O_WORKDIR
+cd $WORKDIR
+
+export MOPAC_CMD=${MOPAC_CMD:-mopac}
+case "$PBS_ARRAY_INDEX" in
+0)
+$MOPAC_CMD pts/job.0.mop
+$MOPAC_CMD pts/job.1.mop
+;;
+1)
+$MOPAC_CMD pts/job.2.mop
+$MOPAC_CMD pts/job.3.mop
+;;
+esac

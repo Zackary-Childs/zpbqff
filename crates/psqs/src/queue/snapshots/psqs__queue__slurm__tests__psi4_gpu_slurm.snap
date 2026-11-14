@@ -1,0 +1,22 @@
+---
+source: crates/psqs/src/queue/slurm.rs
+assertion_line: 330
+expression: got
+---
+#!/bin/bash
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=8
+#SBATCH --gpus=1
+#SBATCH --no-requeue
+#SBATCH --mem=32gb
+#SBATCH --export=ALL
+
+export PSI_SCRATCH=/tmp/$USER/$SLURM_JOB_ID
+mkdir -p $PSI_SCRATCH
+trap 'rm -rf $PSI_SCRATCH' EXIT
+
+export PSI4_CMD=${PSI4_CMD:-"psi4 -n ${SLURM_CPUS_PER_TASK:-1}"}
+$PSI4_CMD opt0.in opt0.out
+$PSI4_CMD opt1.in opt1.out
+$PSI4_CMD opt2.in opt2.out
+$PSI4_CMD opt3.in opt3.out

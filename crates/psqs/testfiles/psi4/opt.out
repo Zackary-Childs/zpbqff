@@ -1,0 +1,1526 @@
+
+    -----------------------------------------------------------------------
+          Psi4: An Open-Source Ab Initio Electronic Structure Package
+                               Psi4 1.11 release
+
+                         Git: Rev {} zzzzzzz
+
+
+    D. G. A. Smith, L. A. Burns, A. C. Simmonett, R. M. Parrish,
+    M. C. Schieber, R. Galvelis, P. Kraus, H. Kruse, R. Di Remigio,
+    A. Alenaizan, A. M. James, S. Lehtola, J. P. Misiewicz, M. Scheurer,
+    R. A. Shaw, J. B. Schriber, Y. Xie, Z. L. Glick, D. A. Sirianni,
+    J. S. O'Brien, J. M. Waldrop, A. Kumar, E. G. Hohenstein,
+    B. P. Pritchard, B. R. Brooks, H. F. Schaefer III, A. Yu. Sokolov,
+    K. Patkowski, A. E. DePrince III, U. Bozkaya, R. A. King,
+    F. A. Evangelista, J. M. Turney, T. D. Crawford, C. D. Sherrill,
+    J. Chem. Phys. 152(18) 184108 (2020). https://doi.org/10.1063/5.0006002
+
+                            Additional Code Authors
+    E. T. Seidl, C. L. Janssen, E. F. Valeev, M. L. Leininger,
+    J. F. Gonthier, R. M. Richard, H. R. McAlexander, M. Saitow, X. Wang,
+    P. Verma, M. H. Lechner, A. Jiang, S. Behnle, A. G. Heide,
+    M. F. Herbst, D. L. Poole, T. Győri, E. C. Mitchell, J. P. Pederson,
+    and A. M. Wallace
+
+             Previous Authors, Complete List of Code Contributors,
+                       and Citations for Specific Modules
+    https://github.com/psi4/psi4/blob/master/codemeta.json
+    https://github.com/psi4/psi4/graphs/contributors
+    https://psicode.org/psi4manual/master/introduction.html#citing-psifour
+
+    -----------------------------------------------------------------------
+
+
+    Psi4 started on: Friday, 13 November 2026 05:22PM
+
+    Process ID: 3030
+    Host:       vm
+    PSIDATADIR: /opt/psi4env/share/psi4
+    Memory:     500.0 MiB
+    Threads:    2
+    Addons:     a̶d̶c̶c̶, a̶m̶b̶i̶t̶, b̶s̶e̶, c̶c̶t̶3̶, c̶f̶o̶u̶r̶, c̶h̶e̶m̶p̶s̶2̶, c̶p̶p̶e̶, d̶d̶x̶,
+                d̶f̶t̶d̶3̶, d̶f̶t̶d̶4̶, dkh, ecpint, einsums, f̶o̶r̶t̶e̶, gauxc, g̶c̶p̶,
+                g̶d̶m̶a̶, g̶e̶o̶m̶e̶t̶r̶i̶c̶, g̶p̶u̶_̶d̶f̶c̶c̶, i̶n̶t̶e̶g̶r̶a̶t̶o̶r̶x̶x̶,
+                i̶p̶i̶, l̶i̶b̶e̶f̶p̶, m̶d̶i̶, m̶p̶2̶d̶, m̶r̶c̶c̶, ooo,
+                o̶p̶e̶n̶f̶e̶r̶m̶i̶o̶n̶p̶s̶i̶4̶, pcmsolver, p̶s̶i̶4̶f̶o̶c̶k̶c̶i̶, p̶s̶i̶x̶a̶s̶,
+                p̶y̶e̶i̶n̶s̶u̶m̶s̶, r̶e̶s̶p̶, s̶i̶m̶i̶n̶t̶, s̶n̶s̶m̶p̶2̶,
+                v̶2̶r̶d̶m̶_̶c̶a̶s̶s̶c̶f̶
+
+  ==> Input File <==
+
+--------------------------------------------------------------------------
+memory 1 gb
+molecule {
+0 1
+units angstrom
+no_com
+no_reorient
+symmetry c1
+O 0.164045000000 0.248713000000 0.320599000000
+H 0.164045000000 1.007713000000 0.907699000000
+H 0.164045000000 -0.510287000000 0.907699000000
+}
+set {
+    basis cc-pvdz
+    e_convergence 10
+    d_convergence 10
+}
+optimize('b3lyp')
+
+# from pbqff: the energy and the geometry it belongs to
+pbqff_mol = psi4.core.get_active_molecule()
+pbqff_xyz = pbqff_mol.geometry().np * psi4.constants.bohr2angstroms
+psi4.core.print_out("\nPBQFF ENERGY {:.15f}\n".format(psi4.variable("CURRENT ENERGY")))
+for pbqff_i in range(pbqff_mol.natom()):
+    psi4.core.print_out("PBQFF ATOM {} {:.12f} {:.12f} {:.12f}\n".format(pbqff_mol.symbol(pbqff_i), *pbqff_xyz[pbqff_i]))
+--------------------------------------------------------------------------
+
+  Memory set to 953.674 MiB by Python driver.
+
+Scratch directory: /tmp/
+gradient() will perform analytic gradient computation.
+   => Libint2 <=
+
+    Primary   basis highest AM E, G, H:  7, 6, 4
+    Auxiliary basis highest AM E, G, H:  7, 7, 6
+    Onebody   basis highest AM E, G, H:  -, -, -
+    Solid Harmonics ordering:            Gaussian
+
+*** tstart() called on vm
+*** at Fri Nov 13 17:22:09 2026
+
+   => Loading Basis Set <=
+
+    Name: CC-PVDZ
+    Role: ORBITAL
+    Keyword: BASIS
+    atoms 1   entry O          line   198 file /opt/psi4env/share/psi4/basis/cc-pvdz.gbs
+    atoms 2-3 entry H          line    22 file /opt/psi4env/share/psi4/basis/cc-pvdz.gbs
+
+
+         ---------------------------------------------------------
+                                   SCF
+               by Justin Turney, Rob Parrish, Andy Simmonett
+                          and Daniel G. A. Smith
+                              RKS Reference
+                        2 Threads,    953 MiB Core
+         ---------------------------------------------------------
+
+  ==> Geometry <==
+
+    Molecular point group: c1
+    Full point group: C1
+
+    Geometry (in Angstrom), charge = 0, multiplicity = 1:
+
+       Center              X                  Y                   Z               Mass
+    ------------   -----------------  -----------------  -----------------  -----------------
+         O            0.164045000000     0.248713000000     0.320599000000    15.994914619570
+         H            0.164045000000     1.007713000000     0.907699000000     1.007825032230
+         H            0.164045000000    -0.510287000000     0.907699000000     1.007825032230
+
+  Running in c1 symmetry.
+
+  Rotational constants: A =     15.85694  B =      3.32399  C =      2.81204 [cm^-1]
+  Rotational constants: A = 475379.06689  B =  99650.82940  C =  84302.91620 [MHz]
+  Nuclear repulsion =    9.172208368943162
+
+  Charge       = 0
+  Multiplicity = 1
+  Electrons    = 10
+  Nalpha       = 5
+  Nbeta        = 5
+
+  ==> Algorithm <==
+
+  SCF Algorithm Type is DF.
+  DIIS enabled.
+  MOM disabled.
+  Fractional occupation disabled.
+  Guess Type is SAD.
+  Energy threshold   = 1.00e-10
+  Density threshold  = 1.00e-10
+  Integral threshold = 1.00e-12
+
+  ==> Primary Basis <==
+
+  Basis Set: CC-PVDZ
+    Blend: CC-PVDZ
+    Number of shells: 12
+    Number of basis functions: 24
+    Number of Cartesian functions: 25
+    Spherical Harmonics?: true
+    Max angular momentum: 2
+
+  ==> DFT Potential <==
+
+   => LibXC <=
+
+    Version 7.1.2
+    S. Lehtola, C. Steigemann, M. J. T. Oliveira, and M. A. L. Marques,  SoftwareX 7, 1–5 (2018) (10.1016/j.softx.2017.11.002)
+
+   => Composite Functional: B3LYP <=
+
+    B3LYP Hyb-GGA Exchange-Correlation Functional
+
+    P. J. Stephens, F. J. Devlin, C. F. Chabalowski, and M. J. Frisch,  J. Phys. Chem. 98, 11623 (1994) (10.1021/j100096a001)
+
+    Deriv               =              1
+    GGA                 =           TRUE
+    Meta                =          FALSE
+
+    Exchange Hybrid     =           TRUE
+    MP2 Hybrid          =          FALSE
+
+   => Exchange Functionals <=
+
+    0.0800   Slater exchange
+    0.7200         Becke 88
+
+   => Exact (HF) Exchange <=
+
+    0.2000               HF
+
+   => Correlation Functionals <=
+
+    0.1900   Vosko, Wilk & Nusair (VWN5_RPA)
+    0.8100   Lee, Yang & Parr
+
+   => LibXC Density Thresholds  <==
+
+    XC_HYB_GGA_XC_B3LYP:  1.00E-15
+
+   => Molecular Quadrature <=
+
+    Radial Scheme          =       TREUTLER
+    Pruning Scheme         =           NONE
+    Nuclear Scheme         =       TREUTLER
+
+    Blocking Scheme        =         OCTREE
+    BS radius alpha        =              1
+    Pruning alpha          =              1
+    Radial Points          =             75
+    Spherical Points       =            302
+    Total Points           =          66186
+    Total Blocks           =            554
+    Max Points             =            256
+    Max Functions          =             24
+    Weights Tolerance      =       1.00E-15
+
+   => Loading Basis Set <=
+
+    Name: (CC-PVDZ AUX)
+    Role: JKFIT
+    Keyword: DF_BASIS_SCF
+    atoms 1   entry O          line   221 file /opt/psi4env/share/psi4/basis/cc-pvdz-jkfit.gbs
+    atoms 2-3 entry H          line    51 file /opt/psi4env/share/psi4/basis/cc-pvdz-jkfit.gbs
+
+  ==> Integral Setup <==
+
+  DFHelper Memory: AOs need 0.001 GiB; user supplied 0.652 GiB.
+  SCF_SUBTYPE=INCORE selected. In-core MEM_DF algorithm will be used.
+  Using in-core AOs.
+
+  ==> MemDFJK: Density-Fitted J/K Matrices <==
+
+    J tasked:                   Yes
+    K tasked:                   Yes
+    wK tasked:                   No
+    OpenMP threads:               2
+    Memory [MiB]:               668
+    Algorithm:                 Core
+    Schwarz Cutoff:           1E-12
+    Mask sparsity (%):       0.0000
+    Fitting Condition:        1E-10
+
+   => Auxiliary Basis Set <=
+
+  Basis Set: (CC-PVDZ AUX)
+    Blend: CC-PVDZ-JKFIT
+    Number of shells: 42
+    Number of basis functions: 116
+    Number of Cartesian functions: 131
+    Spherical Harmonics?: true
+    Max angular momentum: 3
+
+  Cached 100.0% of DFT collocation blocks in 0.046 [GiB].
+
+  Minimum eigenvalue in the overlap matrix is 3.4354002255E-02.
+  Reciprocal condition number of the overlap matrix is 9.2743386265E-03.
+    Using symmetric orthogonalization.
+
+  ==> Pre-Iterations <==
+
+  SCF Guess: Superposition of Atomic Densities via on-the-fly atomic UHF (no occupation information).
+
+   -------------------------
+    Irrep   Nso     Nmo
+   -------------------------
+     A         24      24
+   -------------------------
+    Total      24      24
+   -------------------------
+
+  ==> Iterations <==
+
+                           Total Energy        Delta E     RMS |[F,P]|
+
+   @DF-RKS iter SAD:   -76.10532112204065   -7.61053e+01   0.00000e+00
+   @DF-RKS iter   1:   -76.27239187743059   -1.67071e-01   2.65043e-02 ADIIS/DIIS
+   @DF-RKS iter   2:   -76.13032629320627    1.42066e-01   3.67637e-02 ADIIS/DIIS
+   @DF-RKS iter   3:   -76.41985415679092   -2.89528e-01   1.77023e-03 ADIIS/DIIS
+   @DF-RKS iter   4:   -76.42044028172282   -5.86125e-04   1.07934e-04 ADIIS/DIIS
+   @DF-RKS iter   5:   -76.42044246733508   -2.18561e-06   1.72889e-05 DIIS
+   @DF-RKS iter   6:   -76.42044252537742   -5.80423e-08   6.43040e-07 DIIS
+   @DF-RKS iter   7:   -76.42044252549636   -1.18931e-10   6.34620e-08 DIIS
+   @DF-RKS iter   8:   -76.42044252549731   -9.52127e-13   1.66618e-09 DIIS
+   @DF-RKS iter   9:   -76.42044252549726    4.26326e-14   5.39207e-11 DIIS
+  Energy and wave function converged.
+
+
+  ==> Post-Iterations <==
+
+   Electrons on quadrature grid:
+      Ntotal   =   10.0000001698 ; deviation = 1.698e-07
+
+    Orbital Energies [Eh]
+    ---------------------
+
+    Doubly Occupied:
+
+       1A    -19.122355     2A     -0.994290     3A     -0.513339
+       4A     -0.364417     5A     -0.287855
+
+    Virtual:
+
+       6A      0.051674     7A      0.127529     8A      0.560322
+       9A      0.612633    10A      0.901417    11A      0.918876
+      12A      0.995032    13A      1.205217    14A      1.232758
+      15A      1.427428    16A      1.593390    17A      1.669086
+      18A      2.112852    19A      2.149877    20A      2.919962
+      21A      2.965355    22A      3.131098    23A      3.466442
+      24A      3.735108
+
+    Final Occupation by Irrep:
+              A
+    DOCC [     5 ]
+    NA   [     5 ]
+    NB   [     5 ]
+
+  @DF-RKS Final Energy:   -76.42044252549726
+
+   => Energetics <=
+
+    Nuclear Repulsion Energy =              9.1722083689431617
+    One-Electron Energy =                -123.1825751018354254
+    Two-Electron Energy =                  45.1663048060900394
+    DFT Exchange-Correlation Energy =      -7.5763805986950459
+    Empirical Dispersion Energy =           0.0000000000000000
+    VV10 Nonlocal Energy =                  0.0000000000000000
+    Total Energy =                        -76.4204425254972648
+
+Computation Completed
+
+
+Properties will be evaluated at   0.000000,   0.000000,   0.000000 [a0]
+
+Properties computed using the SCF density matrix
+
+
+ Multipole Moments:
+
+ ------------------------------------------------------------------------------------
+     Multipole            Electronic (a.u.)      Nuclear  (a.u.)        Total (a.u.)
+ ------------------------------------------------------------------------------------
+
+ L = 1.  Multiply by 2.5417464519 to convert [e a0] to [Debye]
+ Dipole X            :         -3.1000012            3.1000012            0.0000000
+ Dipole Y            :         -4.6999945            4.6999945           -0.0000000
+ Dipole Z            :         -7.5257398            8.2773595            0.7516197
+ Magnitude           :                                                    0.7516197
+
+ ------------------------------------------------------------------------------------
+
+*** tstop() called on vm at Fri Nov 13 17:22:09 2026
+Module time:
+        user time   =       1.36 seconds =       0.02 minutes
+        system time =       0.11 seconds =       0.00 minutes
+        total time  =          0 seconds =       0.00 minutes
+Total time:
+        user time   =       1.36 seconds =       0.02 minutes
+        system time =       0.11 seconds =       0.00 minutes
+        total time  =          0 seconds =       0.00 minutes
+
+*** tstart() called on vm
+*** at Fri Nov 13 17:22:09 2026
+
+
+         ------------------------------------------------------------
+                                   SCF GRAD
+                          Rob Parrish, Justin Turney,
+                       Andy Simmonett, and Alex Sokolov
+         ------------------------------------------------------------
+
+  ==> Geometry <==
+
+    Molecular point group: c1
+    Full point group: C1
+
+    Geometry (in Angstrom), charge = 0, multiplicity = 1:
+
+       Center              X                  Y                   Z               Mass
+    ------------   -----------------  -----------------  -----------------  -----------------
+         O            0.164045000000     0.248713000000     0.320599000000    15.994914619570
+         H            0.164045000000     1.007713000000     0.907699000000     1.007825032230
+         H            0.164045000000    -0.510287000000     0.907699000000     1.007825032230
+
+  Nuclear repulsion =    9.172208368943162
+
+  ==> Basis Set <==
+
+  Basis Set: CC-PVDZ
+    Blend: CC-PVDZ
+    Number of shells: 12
+    Number of basis functions: 24
+    Number of Cartesian functions: 25
+    Spherical Harmonics?: true
+    Max angular momentum: 2
+
+  ==> DFJKGrad: Density-Fitted SCF Gradients <==
+
+    Gradient:                    1
+    J tasked:                  Yes
+    K tasked:                  Yes
+    wK tasked:                  No
+    OpenMP threads:              2
+    Integrals threads:           2
+    Memory [MiB]:              715
+    Schwarz Cutoff:          1E-12
+    Fitting Condition:       1E-10
+
+   => Auxiliary Basis Set <=
+
+  Basis Set: (CC-PVDZ AUX)
+    Blend: CC-PVDZ-JKFIT
+    Number of shells: 42
+    Number of basis functions: 116
+    Number of Cartesian functions: 131
+    Spherical Harmonics?: true
+    Max angular momentum: 3
+
+  ==> DFT Potential <==
+
+   => LibXC <=
+
+    Version 7.1.2
+    S. Lehtola, C. Steigemann, M. J. T. Oliveira, and M. A. L. Marques,  SoftwareX 7, 1–5 (2018) (10.1016/j.softx.2017.11.002)
+
+   => Composite Functional: B3LYP <=
+
+    B3LYP Hyb-GGA Exchange-Correlation Functional
+
+    P. J. Stephens, F. J. Devlin, C. F. Chabalowski, and M. J. Frisch,  J. Phys. Chem. 98, 11623 (1994) (10.1021/j100096a001)
+
+    Deriv               =              1
+    GGA                 =           TRUE
+    Meta                =          FALSE
+
+    Exchange Hybrid     =           TRUE
+    MP2 Hybrid          =          FALSE
+
+   => Exchange Functionals <=
+
+    0.0800   Slater exchange
+    0.7200         Becke 88
+
+   => Exact (HF) Exchange <=
+
+    0.2000               HF
+
+   => Correlation Functionals <=
+
+    0.1900   Vosko, Wilk & Nusair (VWN5_RPA)
+    0.8100   Lee, Yang & Parr
+
+   => LibXC Density Thresholds  <==
+
+    XC_HYB_GGA_XC_B3LYP:  1.00E-15
+
+   => Molecular Quadrature <=
+
+    Radial Scheme          =       TREUTLER
+    Pruning Scheme         =           NONE
+    Nuclear Scheme         =       TREUTLER
+
+    Blocking Scheme        =         OCTREE
+    BS radius alpha        =              1
+    Pruning alpha          =              1
+    Radial Points          =             75
+    Spherical Points       =            302
+    Total Points           =          66186
+    Total Blocks           =            554
+    Max Points             =            256
+    Max Functions          =             24
+    Weights Tolerance      =       1.00E-15
+
+
+  -Total Gradient:
+     Atom            X                  Y                   Z
+    ------   -----------------  -----------------  -----------------
+       1       -0.000000000000     0.000000000002     0.013453950901
+       2       -0.000000000000    -0.004981293051    -0.006730267903
+       3       -0.000000000000     0.004981293049    -0.006730267902
+
+
+*** tstop() called on vm at Fri Nov 13 17:22:09 2026
+Module time:
+        user time   =       0.16 seconds =       0.00 minutes
+        system time =       0.00 seconds =       0.00 minutes
+        total time  =          0 seconds =       0.00 minutes
+Total time:
+        user time   =       1.52 seconds =       0.03 minutes
+        system time =       0.11 seconds =       0.00 minutes
+        total time  =          0 seconds =       0.00 minutes
+
+                        -----------------------------------------
+
+                         OPTKING 3.0: for geometry optimizations
+
+                             By R.A. King, Bethel University
+
+                                with contributions from
+
+                            A.V. Copan, J. Cayton, A. Heide
+
+                        -----------------------------------------
+
+
+                                    ===> Fragment 1 <==
+
+         Z (Atomic Numbers)          Masses                          Geom
+               8.000000            15.994915          0.31000012  0.46999945  0.60584431
+               1.000000             1.007825          0.31000012  1.90430158  1.71530251
+               1.000000             1.007825          0.31000012 -0.96430268  1.71530251
+
+         - Coordinate -           - BOHR/RAD -       - ANG/DEG -
+         R(1,2)           =         1.813317           0.959566
+         R(1,3)           =         1.813317           0.959566
+         B(2,1,3)         =         1.824826         104.554822
+
+
+                --- Internal Coordinate Step in ANG or DEG, aJ/ANG or AJ/DEG ---
+        -------------------------------------------------------------------------------
+                   Coordinate      Previous         Force          Change          New
+                   ----------      --------        ------          ------        ------
+                       R(1,2)       0.95957        0.06638        0.00767       0.96723
+                       R(1,3)       0.95957        0.06638        0.00767       0.96723
+                     B(2,1,3)     104.55482       -0.00031       -1.47351     103.08131
+        -------------------------------------------------------------------------------
+
+                                         ==> Convergence Check <==
+
+        Measures of convergence in internal coordinates in au.
+
+        Criteria marked as inactive (o), active & met (*), and active & unmet ( ).
+
+        ----------------------------------------------------------------------------------------------~
+           Step    Total Energy     Delta E     Max Force     RMS Force      Max Disp      RMS Disp   ~
+        ----------------------------------------------------------------------------------------------~
+          Convergence Criteria     1.00e-06 *    3.00e-04 *             o    1.20e-03 *             o~
+        ----------------------------------------------------------------------------------------------~
+             1     -76.42044253   -7.64e+01      8.06e-03      7.00e-03 o    2.57e-02      1.90e-02 o  ~
+        ----------------------------------------------------------------------------------------------
+
+Next Geometry in Ang
+        Fragment 1 (Ang)
+
+            O   0.1640450000   0.2487130000   0.3109455892
+            H   0.1640450000   1.0061053460   0.9125257054
+            H   0.1640450000  -0.5086793460   0.9125257054
+
+
+    Structure for next step:
+    Molecular point group: c1
+    Full point group: C1
+
+    Geometry (in Angstrom), charge = 0, multiplicity = 1:
+
+    O            0.164045000000     0.248712999999     0.310945589182
+    H            0.164045000000     1.006105345959     0.912525705409
+    H            0.164045000000    -0.508679345958     0.912525705409
+
+
+Scratch directory: /tmp/
+gradient() will perform analytic gradient computation.
+   => Libint2 <=
+
+    Primary   basis highest AM E, G, H:  7, 6, 4
+    Auxiliary basis highest AM E, G, H:  7, 7, 6
+    Onebody   basis highest AM E, G, H:  -, -, -
+    Solid Harmonics ordering:            Gaussian
+
+*** tstart() called on vm
+*** at Fri Nov 13 17:22:09 2026
+
+   => Loading Basis Set <=
+
+    Name: CC-PVDZ
+    Role: ORBITAL
+    Keyword: BASIS
+    atoms 1   entry O          line   198 file /opt/psi4env/share/psi4/basis/cc-pvdz.gbs
+    atoms 2-3 entry H          line    22 file /opt/psi4env/share/psi4/basis/cc-pvdz.gbs
+
+
+         ---------------------------------------------------------
+                                   SCF
+               by Justin Turney, Rob Parrish, Andy Simmonett
+                          and Daniel G. A. Smith
+                              RKS Reference
+                        2 Threads,    953 MiB Core
+         ---------------------------------------------------------
+
+  ==> Geometry <==
+
+    Molecular point group: c1
+    Full point group: C1
+
+    Geometry (in Angstrom), charge = 0, multiplicity = 1:
+
+       Center              X                  Y                   Z               Mass
+    ------------   -----------------  -----------------  -----------------  -----------------
+         O            0.164045000000     0.248712999999     0.310945589182    15.994914619570
+         H            0.164045000000     1.006105345959     0.912525705409     1.007825032230
+         H            0.164045000000    -0.508679345958     0.912525705409     1.007825032230
+
+  Running in c1 symmetry.
+
+  Rotational constants: A =     15.76472  B =      3.38170  C =      2.85448 [cm^-1]
+  Rotational constants: A = 472614.52704  B = 101380.79542  C =  85575.03850 [MHz]
+  Nuclear repulsion =    9.102998360842790
+
+  Charge       = 0
+  Multiplicity = 1
+  Electrons    = 10
+  Nalpha       = 5
+  Nbeta        = 5
+
+  ==> Algorithm <==
+
+  SCF Algorithm Type is DF.
+  DIIS enabled.
+  MOM disabled.
+  Fractional occupation disabled.
+  Guess Type is READ.
+  Energy threshold   = 1.00e-10
+  Density threshold  = 1.00e-10
+  Integral threshold = 1.00e-12
+
+  ==> Primary Basis <==
+
+  Basis Set: CC-PVDZ
+    Blend: CC-PVDZ
+    Number of shells: 12
+    Number of basis functions: 24
+    Number of Cartesian functions: 25
+    Spherical Harmonics?: true
+    Max angular momentum: 2
+
+  ==> DFT Potential <==
+
+   => LibXC <=
+
+    Version 7.1.2
+    S. Lehtola, C. Steigemann, M. J. T. Oliveira, and M. A. L. Marques,  SoftwareX 7, 1–5 (2018) (10.1016/j.softx.2017.11.002)
+
+   => Composite Functional: B3LYP <=
+
+    B3LYP Hyb-GGA Exchange-Correlation Functional
+
+    P. J. Stephens, F. J. Devlin, C. F. Chabalowski, and M. J. Frisch,  J. Phys. Chem. 98, 11623 (1994) (10.1021/j100096a001)
+
+    Deriv               =              1
+    GGA                 =           TRUE
+    Meta                =          FALSE
+
+    Exchange Hybrid     =           TRUE
+    MP2 Hybrid          =          FALSE
+
+   => Exchange Functionals <=
+
+    0.0800   Slater exchange
+    0.7200         Becke 88
+
+   => Exact (HF) Exchange <=
+
+    0.2000               HF
+
+   => Correlation Functionals <=
+
+    0.1900   Vosko, Wilk & Nusair (VWN5_RPA)
+    0.8100   Lee, Yang & Parr
+
+   => LibXC Density Thresholds  <==
+
+    XC_HYB_GGA_XC_B3LYP:  1.00E-15
+
+   => Molecular Quadrature <=
+
+    Radial Scheme          =       TREUTLER
+    Pruning Scheme         =           NONE
+    Nuclear Scheme         =       TREUTLER
+
+    Blocking Scheme        =         OCTREE
+    BS radius alpha        =              1
+    Pruning alpha          =              1
+    Radial Points          =             75
+    Spherical Points       =            302
+    Total Points           =          66190
+    Total Blocks           =            556
+    Max Points             =            255
+    Max Functions          =             24
+    Weights Tolerance      =       1.00E-15
+
+   => Loading Basis Set <=
+
+    Name: (CC-PVDZ AUX)
+    Role: JKFIT
+    Keyword: DF_BASIS_SCF
+    atoms 1   entry O          line   221 file /opt/psi4env/share/psi4/basis/cc-pvdz-jkfit.gbs
+    atoms 2-3 entry H          line    51 file /opt/psi4env/share/psi4/basis/cc-pvdz-jkfit.gbs
+
+   => Loading Basis Set <=
+
+    Name: CC-PVDZ
+    Role: ORBITAL
+    Keyword: BASIS
+    atoms 1   entry O          line   198 file /opt/psi4env/share/psi4/basis/cc-pvdz.gbs
+    atoms 2-3 entry H          line    22 file /opt/psi4env/share/psi4/basis/cc-pvdz.gbs
+
+  Reading orbitals from file /tmp/opt.default.3030.180.npy, no projection.
+
+  ==> Integral Setup <==
+
+  DFHelper Memory: AOs need 0.001 GiB; user supplied 0.652 GiB.
+  SCF_SUBTYPE=INCORE selected. In-core MEM_DF algorithm will be used.
+  Using in-core AOs.
+
+  ==> MemDFJK: Density-Fitted J/K Matrices <==
+
+    J tasked:                   Yes
+    K tasked:                   Yes
+    wK tasked:                   No
+    OpenMP threads:               2
+    Memory [MiB]:               668
+    Algorithm:                 Core
+    Schwarz Cutoff:           1E-12
+    Mask sparsity (%):       0.0000
+    Fitting Condition:        1E-10
+
+   => Auxiliary Basis Set <=
+
+  Basis Set: (CC-PVDZ AUX)
+    Blend: CC-PVDZ-JKFIT
+    Number of shells: 42
+    Number of basis functions: 116
+    Number of Cartesian functions: 131
+    Spherical Harmonics?: true
+    Max angular momentum: 3
+
+  Cached 100.0% of DFT collocation blocks in 0.046 [GiB].
+
+  Minimum eigenvalue in the overlap matrix is 3.4690898446E-02.
+  Reciprocal condition number of the overlap matrix is 9.3762895483E-03.
+    Using symmetric orthogonalization.
+
+  ==> Pre-Iterations <==
+
+  SCF Guess: Orbitals guess was supplied from a previous computation.
+
+   -------------------------------------------------------
+    Irrep   Nso     Nmo     Nalpha   Nbeta   Ndocc  Nsocc
+   -------------------------------------------------------
+     A         24      24       5       5       5       0
+   -------------------------------------------------------
+    Total      24      24       5       5       5       0
+   -------------------------------------------------------
+
+  ==> Iterations <==
+
+                           Total Energy        Delta E     RMS |[F,P]|
+
+   @DF-RKS iter   0:   -76.41155327967941   -7.64116e+01   1.19064e-03
+   @DF-RKS iter   1:   -76.42062890078492   -9.07562e-03   2.08796e-04 ADIIS/DIIS
+   @DF-RKS iter   2:   -76.42062357673423    5.32405e-06   2.82357e-04 ADIIS/DIIS
+   @DF-RKS iter   3:   -76.42063960122935   -1.60245e-05   1.36496e-05 DIIS
+   @DF-RKS iter   4:   -76.42063963801964   -3.67903e-08   3.56019e-06 DIIS
+   @DF-RKS iter   5:   -76.42063964072048   -2.70084e-09   1.02627e-07 DIIS
+   @DF-RKS iter   6:   -76.42063964072706   -6.57963e-12   1.08753e-08 DIIS
+   @DF-RKS iter   7:   -76.42063964072712   -5.68434e-14   6.11398e-10 DIIS
+   @DF-RKS iter   8:   -76.42063964072707    4.26326e-14   3.19603e-11 DIIS
+  Energy and wave function converged.
+
+
+  ==> Post-Iterations <==
+
+   Electrons on quadrature grid:
+      Ntotal   =   10.0000001120 ; deviation = 1.120e-07
+
+    Orbital Energies [Eh]
+    ---------------------
+
+    Doubly Occupied:
+
+       1A    -19.124320     2A     -0.992232     3A     -0.507957
+       4A     -0.366835     5A     -0.287745
+
+    Virtual:
+
+       6A      0.049625     7A      0.125549     8A      0.551463
+       9A      0.611561    10A      0.903384    11A      0.918257
+      12A      0.995905    13A      1.193563    14A      1.235624
+      15A      1.418611    16A      1.591487    17A      1.669359
+      18A      2.093591    19A      2.134422    20A      2.920433
+      21A      2.952736    22A      3.125686    23A      3.449113
+      24A      3.734881
+
+    Final Occupation by Irrep:
+              A
+    DOCC [     5 ]
+    NA   [     5 ]
+    NB   [     5 ]
+
+  @DF-RKS Final Energy:   -76.42063964072707
+
+   => Energetics <=
+
+    Nuclear Repulsion Energy =              9.1029983608427898
+    One-Electron Energy =                -123.0548424545215767
+    Two-Electron Energy =                  45.1018204293782432
+    DFT Exchange-Correlation Energy =      -7.5706159764265291
+    Empirical Dispersion Energy =           0.0000000000000000
+    VV10 Nonlocal Energy =                  0.0000000000000000
+    Total Energy =                        -76.4206396407270745
+
+Computation Completed
+
+
+Properties will be evaluated at   0.000000,   0.000000,   0.000000 [a0]
+
+Properties computed using the SCF density matrix
+
+
+ Multipole Moments:
+
+ ------------------------------------------------------------------------------------
+     Multipole            Electronic (a.u.)      Nuclear  (a.u.)        Total (a.u.)
+ ------------------------------------------------------------------------------------
+
+ L = 1.  Multiply by 2.5417464519 to convert [e a0] to [Debye]
+ Dipole X            :         -3.1000012            3.1000012            0.0000000
+ Dipole Y            :         -4.6999945            4.6999945            0.0000000
+ Dipole Z            :         -7.3891591            8.1496634            0.7605043
+ Magnitude           :                                                    0.7605043
+
+ ------------------------------------------------------------------------------------
+
+*** tstop() called on vm at Fri Nov 13 17:22:10 2026
+Module time:
+        user time   =       0.74 seconds =       0.01 minutes
+        system time =       0.00 seconds =       0.00 minutes
+        total time  =          1 seconds =       0.02 minutes
+Total time:
+        user time   =       2.34 seconds =       0.04 minutes
+        system time =       0.11 seconds =       0.00 minutes
+        total time  =          1 seconds =       0.02 minutes
+
+*** tstart() called on vm
+*** at Fri Nov 13 17:22:10 2026
+
+
+         ------------------------------------------------------------
+                                   SCF GRAD
+                          Rob Parrish, Justin Turney,
+                       Andy Simmonett, and Alex Sokolov
+         ------------------------------------------------------------
+
+  ==> Geometry <==
+
+    Molecular point group: c1
+    Full point group: C1
+
+    Geometry (in Angstrom), charge = 0, multiplicity = 1:
+
+       Center              X                  Y                   Z               Mass
+    ------------   -----------------  -----------------  -----------------  -----------------
+         O            0.164045000000     0.248712999999     0.310945589182    15.994914619570
+         H            0.164045000000     1.006105345959     0.912525705409     1.007825032230
+         H            0.164045000000    -0.508679345958     0.912525705409     1.007825032230
+
+  Nuclear repulsion =    9.102998360842790
+
+  ==> Basis Set <==
+
+  Basis Set: CC-PVDZ
+    Blend: CC-PVDZ
+    Number of shells: 12
+    Number of basis functions: 24
+    Number of Cartesian functions: 25
+    Spherical Harmonics?: true
+    Max angular momentum: 2
+
+  ==> DFJKGrad: Density-Fitted SCF Gradients <==
+
+    Gradient:                    1
+    J tasked:                  Yes
+    K tasked:                  Yes
+    wK tasked:                  No
+    OpenMP threads:              2
+    Integrals threads:           2
+    Memory [MiB]:              715
+    Schwarz Cutoff:          1E-12
+    Fitting Condition:       1E-10
+
+   => Auxiliary Basis Set <=
+
+  Basis Set: (CC-PVDZ AUX)
+    Blend: CC-PVDZ-JKFIT
+    Number of shells: 42
+    Number of basis functions: 116
+    Number of Cartesian functions: 131
+    Spherical Harmonics?: true
+    Max angular momentum: 3
+
+  ==> DFT Potential <==
+
+   => LibXC <=
+
+    Version 7.1.2
+    S. Lehtola, C. Steigemann, M. J. T. Oliveira, and M. A. L. Marques,  SoftwareX 7, 1–5 (2018) (10.1016/j.softx.2017.11.002)
+
+   => Composite Functional: B3LYP <=
+
+    B3LYP Hyb-GGA Exchange-Correlation Functional
+
+    P. J. Stephens, F. J. Devlin, C. F. Chabalowski, and M. J. Frisch,  J. Phys. Chem. 98, 11623 (1994) (10.1021/j100096a001)
+
+    Deriv               =              1
+    GGA                 =           TRUE
+    Meta                =          FALSE
+
+    Exchange Hybrid     =           TRUE
+    MP2 Hybrid          =          FALSE
+
+   => Exchange Functionals <=
+
+    0.0800   Slater exchange
+    0.7200         Becke 88
+
+   => Exact (HF) Exchange <=
+
+    0.2000               HF
+
+   => Correlation Functionals <=
+
+    0.1900   Vosko, Wilk & Nusair (VWN5_RPA)
+    0.8100   Lee, Yang & Parr
+
+   => LibXC Density Thresholds  <==
+
+    XC_HYB_GGA_XC_B3LYP:  1.00E-15
+
+   => Molecular Quadrature <=
+
+    Radial Scheme          =       TREUTLER
+    Pruning Scheme         =           NONE
+    Nuclear Scheme         =       TREUTLER
+
+    Blocking Scheme        =         OCTREE
+    BS radius alpha        =              1
+    Pruning alpha          =              1
+    Radial Points          =             75
+    Spherical Points       =            302
+    Total Points           =          66190
+    Total Blocks           =            556
+    Max Points             =            255
+    Max Functions          =             24
+    Weights Tolerance      =       1.00E-15
+
+
+  -Total Gradient:
+     Atom            X                  Y                   Z
+    ------   -----------------  -----------------  -----------------
+       1       -0.000000000000    -0.000000000001     0.002200502176
+       2       -0.000000000000    -0.000650471577    -0.001102875344
+       3       -0.000000000000     0.000650471578    -0.001102875345
+
+
+*** tstop() called on vm at Fri Nov 13 17:22:10 2026
+Module time:
+        user time   =       0.14 seconds =       0.00 minutes
+        system time =       0.00 seconds =       0.00 minutes
+        total time  =          0 seconds =       0.00 minutes
+Total time:
+        user time   =       2.49 seconds =       0.04 minutes
+        system time =       0.11 seconds =       0.00 minutes
+        total time  =          1 seconds =       0.02 minutes
+
+                        -----------------------------------------
+
+                         OPTKING 3.0: for geometry optimizations
+
+                             By R.A. King, Bethel University
+
+                                with contributions from
+
+                            A.V. Copan, J. Cayton, A. Heide
+
+                        -----------------------------------------
+
+
+                                    ===> Fragment 1 <==
+
+         Z (Atomic Numbers)          Masses                          Geom
+               8.000000            15.994915          0.31000012  0.46999945  0.58760200
+               1.000000             1.007825          0.31000012  1.90126356  1.72442367
+               1.000000             1.007825          0.31000012 -0.96126465  1.72442367
+
+         - Coordinate -           - BOHR/RAD -       - ANG/DEG -
+         R(1,2)           =         1.827808           0.967234
+         R(1,3)           =         1.827808           0.967234
+         B(2,1,3)         =         1.799108         103.081310
+
+
+                --- Internal Coordinate Step in ANG or DEG, aJ/ANG or AJ/DEG ---
+        -------------------------------------------------------------------------------
+                   Coordinate      Previous         Force          Change          New
+                   ----------      --------        ------          ------        ------
+                       R(1,2)       0.96723        0.00984        0.00137       0.96860
+                       R(1,3)       0.96723        0.00984        0.00137       0.96860
+                     B(2,1,3)     103.08131       -0.00006       -0.35956     102.72175
+        -------------------------------------------------------------------------------
+
+                                         ==> Convergence Check <==
+
+        Measures of convergence in internal coordinates in au.
+
+        Criteria marked as inactive (o), active & met (*), and active & unmet ( ).
+
+        ----------------------------------------------------------------------------------------------
+           Step    Total Energy     Delta E     Max Force     RMS Force      Max Disp      RMS Disp
+        ----------------------------------------------------------------------------------------------
+          Convergence Criteria     1.00e-06 *    3.00e-04 *             o    1.20e-03 *             o
+        ----------------------------------------------------------------------------------------------
+             2     -76.42063964   -1.97e-04      1.19e-03      1.09e-03 o    6.28e-03      4.19e-03 o  ~
+        ----------------------------------------------------------------------------------------------
+
+Next Geometry in Ang
+        Fragment 1 (Ang)
+
+            O   0.1640450000   0.2487130000   0.3087935838
+            H   0.1640450000   1.0052828739   0.9136017081
+            H   0.1640450000  -0.5078568739   0.9136017081
+
+
+    Structure for next step:
+    Molecular point group: c1
+    Full point group: C1
+
+    Geometry (in Angstrom), charge = 0, multiplicity = 1:
+
+    O            0.164045000000     0.248713000000     0.308793583777
+    H            0.164045000000     1.005282873941     0.913601708111
+    H            0.164045000000    -0.507856873941     0.913601708111
+
+
+Scratch directory: /tmp/
+gradient() will perform analytic gradient computation.
+   => Libint2 <=
+
+    Primary   basis highest AM E, G, H:  7, 6, 4
+    Auxiliary basis highest AM E, G, H:  7, 7, 6
+    Onebody   basis highest AM E, G, H:  -, -, -
+    Solid Harmonics ordering:            Gaussian
+
+*** tstart() called on vm
+*** at Fri Nov 13 17:22:10 2026
+
+   => Loading Basis Set <=
+
+    Name: CC-PVDZ
+    Role: ORBITAL
+    Keyword: BASIS
+    atoms 1   entry O          line   198 file /opt/psi4env/share/psi4/basis/cc-pvdz.gbs
+    atoms 2-3 entry H          line    22 file /opt/psi4env/share/psi4/basis/cc-pvdz.gbs
+
+
+         ---------------------------------------------------------
+                                   SCF
+               by Justin Turney, Rob Parrish, Andy Simmonett
+                          and Daniel G. A. Smith
+                              RKS Reference
+                        2 Threads,    953 MiB Core
+         ---------------------------------------------------------
+
+  ==> Geometry <==
+
+    Molecular point group: c1
+    Full point group: C1
+
+    Geometry (in Angstrom), charge = 0, multiplicity = 1:
+
+       Center              X                  Y                   Z               Mass
+    ------------   -----------------  -----------------  -----------------  -----------------
+         O            0.164045000000     0.248713000000     0.308793583777    15.994914619570
+         H            0.164045000000     1.005282873941     0.913601708111     1.007825032230
+         H            0.164045000000    -0.507856873941     0.913601708111     1.007825032230
+
+  Running in c1 symmetry.
+
+  Rotational constants: A =     15.75660  B =      3.39495  C =      2.86460 [cm^-1]
+  Rotational constants: A = 472370.96839  B = 101777.91764  C =  85878.43019 [MHz]
+  Nuclear repulsion =    9.091011152567832
+
+  Charge       = 0
+  Multiplicity = 1
+  Electrons    = 10
+  Nalpha       = 5
+  Nbeta        = 5
+
+  ==> Algorithm <==
+
+  SCF Algorithm Type is DF.
+  DIIS enabled.
+  MOM disabled.
+  Fractional occupation disabled.
+  Guess Type is READ.
+  Energy threshold   = 1.00e-10
+  Density threshold  = 1.00e-10
+  Integral threshold = 1.00e-12
+
+  ==> Primary Basis <==
+
+  Basis Set: CC-PVDZ
+    Blend: CC-PVDZ
+    Number of shells: 12
+    Number of basis functions: 24
+    Number of Cartesian functions: 25
+    Spherical Harmonics?: true
+    Max angular momentum: 2
+
+  ==> DFT Potential <==
+
+   => LibXC <=
+
+    Version 7.1.2
+    S. Lehtola, C. Steigemann, M. J. T. Oliveira, and M. A. L. Marques,  SoftwareX 7, 1–5 (2018) (10.1016/j.softx.2017.11.002)
+
+   => Composite Functional: B3LYP <=
+
+    B3LYP Hyb-GGA Exchange-Correlation Functional
+
+    P. J. Stephens, F. J. Devlin, C. F. Chabalowski, and M. J. Frisch,  J. Phys. Chem. 98, 11623 (1994) (10.1021/j100096a001)
+
+    Deriv               =              1
+    GGA                 =           TRUE
+    Meta                =          FALSE
+
+    Exchange Hybrid     =           TRUE
+    MP2 Hybrid          =          FALSE
+
+   => Exchange Functionals <=
+
+    0.0800   Slater exchange
+    0.7200         Becke 88
+
+   => Exact (HF) Exchange <=
+
+    0.2000               HF
+
+   => Correlation Functionals <=
+
+    0.1900   Vosko, Wilk & Nusair (VWN5_RPA)
+    0.8100   Lee, Yang & Parr
+
+   => LibXC Density Thresholds  <==
+
+    XC_HYB_GGA_XC_B3LYP:  1.00E-15
+
+   => Molecular Quadrature <=
+
+    Radial Scheme          =       TREUTLER
+    Pruning Scheme         =           NONE
+    Nuclear Scheme         =       TREUTLER
+
+    Blocking Scheme        =         OCTREE
+    BS radius alpha        =              1
+    Pruning alpha          =              1
+    Radial Points          =             75
+    Spherical Points       =            302
+    Total Points           =          66189
+    Total Blocks           =            559
+    Max Points             =            255
+    Max Functions          =             24
+    Weights Tolerance      =       1.00E-15
+
+   => Loading Basis Set <=
+
+    Name: (CC-PVDZ AUX)
+    Role: JKFIT
+    Keyword: DF_BASIS_SCF
+    atoms 1   entry O          line   221 file /opt/psi4env/share/psi4/basis/cc-pvdz-jkfit.gbs
+    atoms 2-3 entry H          line    51 file /opt/psi4env/share/psi4/basis/cc-pvdz-jkfit.gbs
+
+   => Loading Basis Set <=
+
+    Name: CC-PVDZ
+    Role: ORBITAL
+    Keyword: BASIS
+    atoms 1   entry O          line   198 file /opt/psi4env/share/psi4/basis/cc-pvdz.gbs
+    atoms 2-3 entry H          line    22 file /opt/psi4env/share/psi4/basis/cc-pvdz.gbs
+
+  Reading orbitals from file /tmp/opt.default.3030.180.npy, no projection.
+
+  ==> Integral Setup <==
+
+  DFHelper Memory: AOs need 0.001 GiB; user supplied 0.652 GiB.
+  SCF_SUBTYPE=INCORE selected. In-core MEM_DF algorithm will be used.
+  Using in-core AOs.
+
+  ==> MemDFJK: Density-Fitted J/K Matrices <==
+
+    J tasked:                   Yes
+    K tasked:                   Yes
+    wK tasked:                   No
+    OpenMP threads:               2
+    Memory [MiB]:               668
+    Algorithm:                 Core
+    Schwarz Cutoff:           1E-12
+    Mask sparsity (%):       0.0000
+    Fitting Condition:        1E-10
+
+   => Auxiliary Basis Set <=
+
+  Basis Set: (CC-PVDZ AUX)
+    Blend: CC-PVDZ-JKFIT
+    Number of shells: 42
+    Number of basis functions: 116
+    Number of Cartesian functions: 131
+    Spherical Harmonics?: true
+    Max angular momentum: 3
+
+  Cached 100.0% of DFT collocation blocks in 0.046 [GiB].
+
+  Minimum eigenvalue in the overlap matrix is 3.4738141817E-02.
+  Reciprocal condition number of the overlap matrix is 9.3889304025E-03.
+    Using symmetric orthogonalization.
+
+  ==> Pre-Iterations <==
+
+  SCF Guess: Orbitals guess was supplied from a previous computation.
+
+   -------------------------------------------------------
+    Irrep   Nso     Nmo     Nalpha   Nbeta   Ndocc  Nsocc
+   -------------------------------------------------------
+     A         24      24       5       5       5       0
+   -------------------------------------------------------
+    Total      24      24       5       5       5       0
+   -------------------------------------------------------
+
+  ==> Iterations <==
+
+                           Total Energy        Delta E     RMS |[F,P]|
+
+   @DF-RKS iter   0:   -76.41899110501609   -7.64190e+01   2.22091e-04
+   @DF-RKS iter   1:   -76.42064510209107   -1.65400e-03   3.42172e-05 DIIS
+   @DF-RKS iter   2:   -76.42064498040918    1.21682e-07   4.57594e-05 DIIS
+   @DF-RKS iter   3:   -76.42064540147570   -4.21067e-07   2.19718e-06 DIIS
+   @DF-RKS iter   4:   -76.42064540247466   -9.98966e-10   6.22943e-07 DIIS
+   @DF-RKS iter   5:   -76.42064540255730   -8.26361e-11   2.39218e-08 DIIS
+   @DF-RKS iter   6:   -76.42064540255768   -3.83693e-13   1.99775e-09 DIIS
+   @DF-RKS iter   7:   -76.42064540255765    2.84217e-14   1.15445e-10 DIIS
+   @DF-RKS iter   8:   -76.42064540255768   -2.84217e-14   5.86899e-12 DIIS
+  Energy and wave function converged.
+
+
+  ==> Post-Iterations <==
+
+   Electrons on quadrature grid:
+      Ntotal   =   10.0000001010 ; deviation = 1.010e-07
+
+    Orbital Energies [Eh]
+    ---------------------
+
+    Doubly Occupied:
+
+       1A    -19.124719     2A     -0.991948     3A     -0.506833
+       4A     -0.367465     5A     -0.287757
+
+    Virtual:
+
+       6A      0.049237     7A      0.125184     8A      0.549667
+       9A      0.611693    10A      0.903889    11A      0.918115
+      12A      0.996134    13A      1.190582    14A      1.236455
+      15A      1.416533    16A      1.590960    17A      1.669935
+      18A      2.090114    19A      2.131836    20A      2.920928
+      21A      2.950166    22A      3.124648    23A      3.445719
+      24A      3.735251
+
+    Final Occupation by Irrep:
+              A
+    DOCC [     5 ]
+    NA   [     5 ]
+    NB   [     5 ]
+
+  @DF-RKS Final Energy:   -76.42064540255768
+
+   => Energetics <=
+
+    Nuclear Repulsion Energy =              9.0910111525678321
+    One-Electron Energy =                -123.0323133077198463
+    Two-Electron Energy =                  45.0902516335519650
+    DFT Exchange-Correlation Energy =      -7.5695948809576414
+    Empirical Dispersion Energy =           0.0000000000000000
+    VV10 Nonlocal Energy =                  0.0000000000000000
+    Total Energy =                        -76.4206454025576960
+
+Computation Completed
+
+
+Properties will be evaluated at   0.000000,   0.000000,   0.000000 [a0]
+
+Properties computed using the SCF density matrix
+
+
+ Multipole Moments:
+
+ ------------------------------------------------------------------------------------
+     Multipole            Electronic (a.u.)      Nuclear  (a.u.)        Total (a.u.)
+ ------------------------------------------------------------------------------------
+
+ L = 1.  Multiply by 2.5417464519 to convert [e a0] to [Debye]
+ Dipole X            :         -3.1000012            3.1000012            0.0000000
+ Dipole Y            :         -4.6999945            4.6999945            0.0000000
+ Dipole Z            :         -7.3586311            8.1211965            0.7625653
+ Magnitude           :                                                    0.7625653
+
+ ------------------------------------------------------------------------------------
+
+*** tstop() called on vm at Fri Nov 13 17:22:10 2026
+Module time:
+        user time   =       0.74 seconds =       0.01 minutes
+        system time =       0.00 seconds =       0.00 minutes
+        total time  =          0 seconds =       0.00 minutes
+Total time:
+        user time   =       3.30 seconds =       0.06 minutes
+        system time =       0.11 seconds =       0.00 minutes
+        total time  =          1 seconds =       0.02 minutes
+
+*** tstart() called on vm
+*** at Fri Nov 13 17:22:10 2026
+
+
+         ------------------------------------------------------------
+                                   SCF GRAD
+                          Rob Parrish, Justin Turney,
+                       Andy Simmonett, and Alex Sokolov
+         ------------------------------------------------------------
+
+  ==> Geometry <==
+
+    Molecular point group: c1
+    Full point group: C1
+
+    Geometry (in Angstrom), charge = 0, multiplicity = 1:
+
+       Center              X                  Y                   Z               Mass
+    ------------   -----------------  -----------------  -----------------  -----------------
+         O            0.164045000000     0.248713000000     0.308793583777    15.994914619570
+         H            0.164045000000     1.005282873941     0.913601708111     1.007825032230
+         H            0.164045000000    -0.507856873941     0.913601708111     1.007825032230
+
+  Nuclear repulsion =    9.091011152567832
+
+  ==> Basis Set <==
+
+  Basis Set: CC-PVDZ
+    Blend: CC-PVDZ
+    Number of shells: 12
+    Number of basis functions: 24
+    Number of Cartesian functions: 25
+    Spherical Harmonics?: true
+    Max angular momentum: 2
+
+  ==> DFJKGrad: Density-Fitted SCF Gradients <==
+
+    Gradient:                    1
+    J tasked:                  Yes
+    K tasked:                  Yes
+    wK tasked:                  No
+    OpenMP threads:              2
+    Integrals threads:           2
+    Memory [MiB]:              715
+    Schwarz Cutoff:          1E-12
+    Fitting Condition:       1E-10
+
+   => Auxiliary Basis Set <=
+
+  Basis Set: (CC-PVDZ AUX)
+    Blend: CC-PVDZ-JKFIT
+    Number of shells: 42
+    Number of basis functions: 116
+    Number of Cartesian functions: 131
+    Spherical Harmonics?: true
+    Max angular momentum: 3
+
+  ==> DFT Potential <==
+
+   => LibXC <=
+
+    Version 7.1.2
+    S. Lehtola, C. Steigemann, M. J. T. Oliveira, and M. A. L. Marques,  SoftwareX 7, 1–5 (2018) (10.1016/j.softx.2017.11.002)
+
+   => Composite Functional: B3LYP <=
+
+    B3LYP Hyb-GGA Exchange-Correlation Functional
+
+    P. J. Stephens, F. J. Devlin, C. F. Chabalowski, and M. J. Frisch,  J. Phys. Chem. 98, 11623 (1994) (10.1021/j100096a001)
+
+    Deriv               =              1
+    GGA                 =           TRUE
+    Meta                =          FALSE
+
+    Exchange Hybrid     =           TRUE
+    MP2 Hybrid          =          FALSE
+
+   => Exchange Functionals <=
+
+    0.0800   Slater exchange
+    0.7200         Becke 88
+
+   => Exact (HF) Exchange <=
+
+    0.2000               HF
+
+   => Correlation Functionals <=
+
+    0.1900   Vosko, Wilk & Nusair (VWN5_RPA)
+    0.8100   Lee, Yang & Parr
+
+   => LibXC Density Thresholds  <==
+
+    XC_HYB_GGA_XC_B3LYP:  1.00E-15
+
+   => Molecular Quadrature <=
+
+    Radial Scheme          =       TREUTLER
+    Pruning Scheme         =           NONE
+    Nuclear Scheme         =       TREUTLER
+
+    Blocking Scheme        =         OCTREE
+    BS radius alpha        =              1
+    Pruning alpha          =              1
+    Radial Points          =             75
+    Spherical Points       =            302
+    Total Points           =          66189
+    Total Blocks           =            559
+    Max Points             =            255
+    Max Functions          =             24
+    Weights Tolerance      =       1.00E-15
+
+
+  -Total Gradient:
+     Atom            X                  Y                   Z
+    ------   -----------------  -----------------  -----------------
+       1       -0.000000000000     0.000000000007     0.000046298527
+       2       -0.000000000000    -0.000066716836    -0.000025587727
+       3       -0.000000000000     0.000066716829    -0.000025587721
+
+
+*** tstop() called on vm at Fri Nov 13 17:22:10 2026
+Module time:
+        user time   =       0.15 seconds =       0.00 minutes
+        system time =       0.01 seconds =       0.00 minutes
+        total time  =          0 seconds =       0.00 minutes
+Total time:
+        user time   =       3.45 seconds =       0.06 minutes
+        system time =       0.12 seconds =       0.00 minutes
+        total time  =          1 seconds =       0.02 minutes
+
+                        -----------------------------------------
+
+                         OPTKING 3.0: for geometry optimizations
+
+                             By R.A. King, Bethel University
+
+                                with contributions from
+
+                            A.V. Copan, J. Cayton, A. Heide
+
+                        -----------------------------------------
+
+
+                                    ===> Fragment 1 <==
+
+         Z (Atomic Numbers)          Masses                          Geom
+               8.000000            15.994915          0.31000012  0.46999945  0.58353530
+               1.000000             1.007825          0.31000012  1.89970931  1.72645702
+               1.000000             1.007825          0.31000012 -0.95971040  1.72645702
+
+         - Coordinate -           - BOHR/RAD -       - ANG/DEG -
+         R(1,2)           =         1.830393           0.968603
+         R(1,3)           =         1.830393           0.968603
+         B(2,1,3)         =         1.792833         102.721750
+
+
+                --- Internal Coordinate Step in ANG or DEG, aJ/ANG or AJ/DEG ---
+        -------------------------------------------------------------------------------
+                   Coordinate      Previous         Force          Change          New
+                   ----------      --------        ------          ------        ------
+                       R(1,2)       0.96860        0.00055        0.00007       0.96867
+                       R(1,3)       0.96860        0.00055        0.00007       0.96867
+                     B(2,1,3)     102.72175        0.00000        0.01418     102.73593
+        -------------------------------------------------------------------------------
+
+                                         ==> Convergence Check <==
+
+        Measures of convergence in internal coordinates in au.
+
+        Criteria marked as inactive (o), active & met (*), and active & unmet ( ).
+
+        ----------------------------------------------------------------------------------------------
+           Step    Total Energy     Delta E     Max Force     RMS Force      Max Disp      RMS Disp
+        ----------------------------------------------------------------------------------------------
+          Convergence Criteria     1.00e-06 *    3.00e-04 *             o    1.20e-03 *             o
+        ----------------------------------------------------------------------------------------------
+             3     -76.42064540   -5.76e-06      6.71e-05 *    5.99e-05 o    2.48e-04 *    1.75e-04 o  ~
+        ----------------------------------------------------------------------------------------------
+
+Next Geometry in Ang
+        Fragment 1 (Ang)
+
+            O   0.1640450000   0.2487130000   0.3088287394
+            H   0.1640450000   1.0054088943   0.9135841303
+            H   0.1640450000  -0.5079828943   0.9135841303
+
+
+    Final optimized geometry and variables:
+    Molecular point group: c1
+    Full point group: C1
+
+    Geometry (in Angstrom), charge = 0, multiplicity = 1:
+
+    O            0.164045000000     0.248713000000     0.308793583777
+    H            0.164045000000     1.005282873941     0.913601708111
+    H            0.164045000000    -0.507856873941     0.913601708111
+
+
+PBQFF ENERGY -76.420645402557682
+PBQFF ATOM O 0.164045000000 0.248713000000 0.308793583777
+PBQFF ATOM H 0.164045000000 1.005282873941 0.913601708111
+PBQFF ATOM H 0.164045000000 -0.507856873941 0.913601708111
+
+    Psi4 stopped on: Friday, 13 November 2026 05:22PM
+    Psi4 wall time for execution: 0:00:02.31
+
+*** Psi4 exiting successfully. Buy a developer a beer!
