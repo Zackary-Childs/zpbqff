@@ -194,8 +194,21 @@ pub fn ref_energy(
     template: Template,
     charge: isize,
 ) -> f64 {
+    ref_energy_named("ref", program, queue, geom, template, charge)
+}
+
+/// Like [ref_energy] but the job is written as `opt/{name}`, so it cannot be
+/// confused with another reference job in the same `opt` directory
+pub fn ref_energy_named(
+    name: &str,
+    program: &dyn Program,
+    queue: &dyn Queue,
+    geom: Geom,
+    template: Template,
+    charge: isize,
+) -> f64 {
     let _ = std::fs::create_dir("opt");
-    let opt = Job::new("opt/ref".to_string(), template, charge, geom, 0);
+    let opt = Job::new(format!("opt/{name}"), template, charge, geom, 0);
     let mut res = vec![0.0; 1];
     let time = queue
         .drain(program, "opt", vec![opt], &mut res, Check::None)

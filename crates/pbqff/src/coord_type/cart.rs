@@ -12,7 +12,8 @@ use spectro::{Output, Spectro};
 use symm::{Molecule, PointGroup};
 
 use crate::{
-    config::Config, coord_type::CHK_NAME, die, make_check, optimize, ref_energy,
+    config::Config, coord_type::CHK_NAME, die, make_check, optimize,
+    ref_energy_named,
 };
 
 use super::{
@@ -253,7 +254,7 @@ impl Cart {
         W: io::Write,
     {
         let template = Template::from(&config.template);
-        let (geom, ref_energy) = if config.optimize {
+        let geom = if config.optimize {
             let (res, converged) = optimize(
                 &root_dir,
                 program,
@@ -278,19 +279,12 @@ impl Cart {
             let Some(cart) = res.cart_geom else {
                 panic!("failed to extract cart geom from {res:?}");
             };
-            (Geom::Xyz(cart), res.energy)
+            Geom::Xyz(cart)
         } else {
             if !config.geometry.is_xyz() {
                 die!("expected an XYZ geometry, not Zmat");
             }
-            let ref_energy = ref_energy(
-                program,
-                queue,
-                config.geometry.clone(),
-                template.clone(),
-                config.charge,
-            );
-            (config.geometry.clone(), ref_energy)
+            config.geometry.clone()
         };
         let geom = geom.xyz().expect("expected an XYZ geometry, not Zmat");
         let ndummies = config.dummy_atoms.unwrap_or(0);
@@ -311,6 +305,19 @@ impl Cart {
         let pg = mol.point_group();
         writeln!(w, "normalized geometry:\n{mol}").unwrap();
         writeln!(w, "point group:{pg}").unwrap();
+        // the reference energy enters the force constants alongside the
+        // displaced points built below, so it has to come from the same
+        // geometry in the same orientation. a program that is not exactly
+        // rotation invariant (density fitting, DFT grids) gives a slightly
+        // different energy for the input orientation
+        let ref_energy = ref_energy_named(
+            "ref_norm",
+            program,
+            queue,
+            Geom::Xyz(mol.atoms.clone()),
+            template.clone(),
+            config.charge,
+        );
         let mut target_map = BigHash::new(mol.clone(), pg);
         let geoms = self.build_points(
             Geom::Xyz(mol.atoms.clone()),

@@ -405,17 +405,22 @@ where
         // can save the Resume between them
         let freqs_dir = dir.as_ref().join("freqs");
         let _ = std::fs::create_dir(&freqs_dir);
-        let ref_energy = if config.template != config.hybrid_template {
-            crate::ref_energy(
-                program,
-                queue,
-                Geom::Xyz(s.geom.clone().atoms),
-                config.hybrid_template.clone().into(),
-                config.charge,
-            )
-        } else {
-            ref_energy
-        };
+        // the finite-difference QFF points are built around Spectro's geometry,
+        // which need not be in the orientation the Cartesian stage used, so the
+        // reference energy is recomputed there, as it already was for a
+        // hybrid_template
+        let ref_energy =
+            if self.findiff || config.template != config.hybrid_template {
+                crate::ref_energy(
+                    program,
+                    queue,
+                    Geom::Xyz(s.geom.clone().atoms),
+                    config.hybrid_template.clone().into(),
+                    config.charge,
+                )
+            } else {
+                ref_energy
+            };
         let (f3qcm, f4qcm) = if self.findiff {
             self.run_findiff(
                 &o,
